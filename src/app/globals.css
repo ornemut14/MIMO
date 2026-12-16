@@ -17,6 +17,28 @@
   --color-gold: #d9a74a;
   --color-cream: #faf8f5;
   --color-ink: #1c1917;
+
+  /* Paleta de la landing (estilo lujo cálido: espresso, crema y caramelo).
+     Para cambiar la paleta de toda la landing, alcanza con tocar estas variables. */
+  --color-lux-bg: #120d0a;
+  --color-lux-bg2: #1b1410;
+  --color-lux-card: #251b16;
+  --color-lux-text: #f2e8dc;
+  --color-lux-muted: #b3a493;
+  --color-lux-accent: #c9a27e;
+  --color-lux-accent2: #8b5e45;
+
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
 }
 
 html {
@@ -69,4 +91,35 @@ h3 {
   display: block;
   width: 100%;
   height: auto;
+}
+
+/* ---------- Landing ---------- */
+
+/* Grano de película sobre los fondos oscuros. */
+.grain::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Texto solo con contorno, para los rubros en movimiento. */
+.text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--color-lux-text) 35%, transparent);
+}
+
+/* Etiqueta chica en mayúsculas espaciadas. */
+.eyebrow {
+  @apply text-[11px] font-medium uppercase tracking-[0.32em] text-lux-accent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-float {
+    animation: none;
+  }
 }
