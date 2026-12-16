@@ -50,6 +50,19 @@ export async function loginAction(_: FormState, data: FormData): Promise<FormSta
   redirect(safeNext(data.get("next")) ?? (await homeFor(user.id, user.isSuperadmin)));
 }
 
+/**
+ * Primer paso del ingreso: con el email sabemos si ya tiene cuenta (pedimos la contraseña)
+ * o si es nueva (pedimos nombre y contraseña). Así la clienta no tiene que elegir entre
+ * "ingresar" y "registrarse".
+ */
+export async function checkEmailAction(raw: string): Promise<{ ok: true; exists: boolean; firstName?: string } | { ok: false; error: string }> {
+  const parsed = email.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Ingresá un email válido." };
+  if (tooMany(`check:${await clientIp()}`, 40, 15 * 60_000)) return { ok: false, error: "Demasiados intentos. Esperá unos minutos." };
+  const [u] = await db.select({ name: users.name }).from(users).where(eq(users.email, parsed.data)).limit(1);
+  return u ? { ok: true, exists: true, firstName: u.name.split(" ")[0] } : { ok: true, exists: false };
+}
+
 export async function logoutAction() {
   await destroySession();
   redirect("/");

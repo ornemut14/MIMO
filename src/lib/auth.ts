@@ -12,7 +12,7 @@ import { addDays } from "./utils";
 import { subscriptionAccess } from "./subscription";
 
 export const SESSION_COOKIE = "session";
-const SESSION_DAYS = 60;
+const SESSION_DAYS = 180; // la sesión dura 6 meses: no hace falta volver a ingresar seguido
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
