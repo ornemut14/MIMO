@@ -67,7 +67,15 @@ Los logos se guardan en el volumen `uploads`; la base, en `db-data`. Hacé copia
 
 1. Creá una aplicación en https://www.mercadopago.com.ar/developers y copiá el **Access Token** de producción en `MP_ACCESS_TOKEN`.
 2. En **Webhooks**, configurá la URL `https://TU-DOMINIO/api/mercadopago/webhook` con los eventos de **planes y suscripciones**, y copiá la **clave secreta** en `MP_WEBHOOK_SECRET`.
-3. Desde el panel del negocio, **Suscripción → Pagar con Mercado Pago** abre el alta del débito automático.
+3. Desde el panel del negocio, **Suscripción → Cargar tarjeta y activar** abre el alta del débito automático.
+
+Cómo funciona el cobro:
+
+- El negocio carga la tarjeta una vez y Mercado Pago cobra solo cada mes, como Netflix.
+- Si la carga durante la prueba gratis, **no se cobra nada hasta que la prueba termina**.
+- **Cancelar:** desde el panel (**Suscripción → Cancelar suscripción**) o desvinculando la tarjeta en su cuenta de Mercado Pago. No se cobra más, y el negocio sigue usando el sistema hasta el final del mes ya pagado.
+- Si un cobro es rechazado, el panel avisa y deja unos días de margen para cargar otra tarjeta.
+- **Precio:** cada negocio guarda su precio mensual al registrarse. El precio de lanzamiento se configura en **Administración → Precio y prueba**, y quien se registra durante el lanzamiento lo mantiene mientras siga suscripto.
 
 Si esas variables quedan vacías, el botón no aparece y los pagos se registran a mano desde **Administración → Negocios**.
 

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { payments, subscriptions } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth";
-import { formToObject, zodErrors, type FormState } from "@/lib/form-state";
+import { fail, formToObject, zodErrors, type FormState } from "@/lib/form-state";
 import { getSettings, saveSetting } from "@/lib/settings";
 import { addDays } from "@/lib/utils";
 
@@ -15,14 +15,18 @@ export async function saveSettingsAction(_: FormState, data: FormData): Promise<
   const parsed = z
     .object({
       price: z.coerce.number().min(0, "El precio no puede ser negativo.").max(10_000_000),
+      launchPrice: z.coerce.number().min(0, "El precio no puede ser negativo.").max(10_000_000),
       trialDays: z.coerce.number().int().min(0).max(365),
     })
     .safeParse(formToObject(data));
   if (!parsed.success) return zodErrors(parsed.error);
+  if (parsed.data.launchPrice > 0 && parsed.data.launchPrice >= parsed.data.price)
+    return fail("Revisá los datos marcados.", { launchPrice: ["El precio de lanzamiento tiene que ser menor que el precio normal."] });
   await saveSetting("subscription_price", String(parsed.data.price));
+  await saveSetting("launch_price", String(parsed.data.launchPrice));
   await saveSetting("trial_days", String(parsed.data.trialDays));
   refresh();
-  return { ok: true, message: "Guardado. El precio nuevo se aplica a las próximas suscripciones." };
+  return { ok: true, message: "Guardado. Los cambios de precio se aplican a los negocios que se registren de ahora en más; los actuales mantienen el suyo." };
 }
 
 async function getSub(businessId: number) {
@@ -35,7 +39,7 @@ async function getSub(businessId: number) {
 export async function manualPaymentAction(businessId: number, months: number) {
   await requireSuperadmin();
   const sub = await getSub(businessId);
-  const { price } = await getSettings();
+  const price = sub.amount ? Number(sub.amount) : (await getSettings()).price;
   const now = new Date();
   const base =
     sub.currentPeriodEnd && sub.currentPeriodEnd > now

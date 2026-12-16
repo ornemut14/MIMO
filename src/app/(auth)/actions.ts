@@ -124,7 +124,7 @@ async function uniqueSlug(base: string) {
 
 /** Crea el negocio, lo vincula al usuario como dueño y arranca la prueba gratis. */
 async function createBusinessFor(userId: number, businessName: string, categoryId: number) {
-  const { trialDays } = await getSettings();
+  const { trialDays, price } = await getSettings();
   const slug = await uniqueSlug(businessName);
   await db.transaction(async (tx) => {
     const [res] = await tx.insert(businesses).values({ name: businessName, slug, categoryId, primaryColor: "#8b5e45" });
@@ -133,6 +133,7 @@ async function createBusinessFor(userId: number, businessName: string, categoryI
       businessId: res.insertId,
       status: "trialing",
       trialEndsAt: addDays(new Date(), trialDays),
+      amount: String(price),
     });
   });
 }

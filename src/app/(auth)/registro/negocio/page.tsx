@@ -13,7 +13,7 @@ import { registerBusinessAction } from "../../actions";
 export const metadata: Metadata = { title: "Registrá tu negocio" };
 
 export default async function RegisterBusinessPage() {
-  const [user, cats, { price, trialDays }] = await Promise.all([
+  const [user, cats, { price, regularPrice, launch, trialDays }] = await Promise.all([
     getUser(),
     db.select().from(categories).orderBy(asc(categories.sort)),
     getSettings(),
@@ -25,7 +25,17 @@ export default async function RegisterBusinessPage() {
       </p>
       <h1 className="font-display text-4xl">Registrá tu negocio</h1>
       <p className="mt-2 mb-8 text-stone-500">
-        En 1 minuto tenés tu tarjeta de sellos digital. Después, {fmtMoney(price)} por mes.
+        En 1 minuto tenés tu tarjeta de sellos digital. Después, {fmtMoney(price)} por mes
+        {launch && (
+          <>
+            {" "}
+            <span className="text-stone-400">
+              (<s>{fmtMoney(regularPrice)}</s>)
+            </span>{" "}
+            con precio de lanzamiento: lo mantenés mientras sigas suscripto
+          </>
+        )}
+        .
       </p>
       <ActionForm action={registerBusinessAction}>
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />

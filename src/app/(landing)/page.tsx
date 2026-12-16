@@ -13,7 +13,7 @@ import { Reveal, WordsReveal } from "@/components/landing/reveal";
 const FALLBACK_CATS = ["Peluquería", "Uñas", "Estética", "Barbería", "Pestañas", "Cejas", "Spa", "Maquillaje"];
 
 export default async function Landing() {
-  const [{ price, trialDays }, cats] = await Promise.all([getSettings(), listCategories()]);
+  const [{ price, regularPrice, launch, trialDays }, cats] = await Promise.all([getSettings(), listCategories()]);
   const rubros = cats.length ? cats.map((c) => c.name) : FALLBACK_CATS;
 
   return (
@@ -81,15 +81,21 @@ export default async function Landing() {
         <div aria-hidden className="absolute left-1/2 top-1/2 -z-10 size-[640px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-lux-accent/15 blur-[140px]" />
         <div className="mx-auto max-w-7xl px-5 text-center sm:px-8">
           <Reveal>
-            <p className="eyebrow">Un solo plan · Todo incluido</p>
+            <p className="eyebrow">{launch ? "Precio de lanzamiento · Todo incluido" : "Un solo plan · Todo incluido"}</p>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mt-8 font-display text-[22vw] leading-none sm:text-[10rem]">{fmtMoney(price)}</p>
             <p className="mt-3 text-[11px] uppercase tracking-[0.35em] text-lux-muted">por mes · por negocio</p>
+            {launch && (
+              <p className="mx-auto mt-6 max-w-md text-lux-muted">
+                <s className="text-lux-muted/70">{fmtMoney(regularPrice)}</s>{" "}
+                <span className="text-lux-text">· Sumate ahora y mantenés este precio mientras sigas suscripto.</span>
+              </p>
+            )}
           </Reveal>
           <Reveal delay={0.2}>
             <ul className="mx-auto mt-14 grid max-w-3xl gap-px overflow-hidden rounded-3xl border border-lux-text/10 bg-lux-text/10 text-left sm:grid-cols-2">
-              {["Tarjetas y premios ilimitados", "Clientas ilimitadas", "Escáner QR y equipo", "Tu logo y tus colores", `${trialDays} días de prueba gratis`, "Para tus clientas, siempre gratis"].map(
+              {["Tarjetas y premios ilimitados", "Clientas ilimitadas", "Escáner QR y equipo", "Tu logo y tus colores", `${trialDays} días de prueba gratis`, "Débito automático · cancelás cuando quieras"].map(
                 (t) => (
                   <li key={t} className="flex items-center gap-4 bg-lux-bg2 px-6 py-5">
                     <span className="text-lux-accent">✦</span> {t}
@@ -125,7 +131,14 @@ export default async function Landing() {
                 ["¿Puedo poner mi logo y mis colores?", "Sí. Cada tarjeta lleva tu logo, tus colores y el ícono de sello que elijas."],
                 ["¿Puedo dar más de un sello por visita?", "Sí. En cada visita elegís cuántos sellos cargar: por ejemplo, dos si la clienta vino acompañada."],
                 ["¿Qué pasa cuando completan la tarjeta?", "Se habilita el premio, lo marcás como entregado cuando lo usa y automáticamente empieza una tarjeta nueva."],
-                ["¿Cómo se paga? ¿Puedo cancelar?", `Después de los ${trialDays} días de prueba, ${fmtMoney(price)} por mes con débito automático de Mercado Pago. Cancelás cuando quieras.`],
+                [
+                  "¿Cómo se paga?",
+                  `Cargás tu tarjeta una sola vez en Mercado Pago y se cobra sola cada mes, como Netflix: ${fmtMoney(price)} por mes. Si la cargás durante la prueba, no se cobra nada hasta que terminen tus ${trialDays} días gratis.`,
+                ],
+                [
+                  "¿Puedo cancelar?",
+                  "Cuando quieras, con un botón desde tu panel (o desvinculando la tarjeta en Mercado Pago). No se cobra más y seguís usando todo hasta el final del mes que ya pagaste.",
+                ],
               ].map(([q, a]) => (
                 <details key={q} className="group border-b border-lux-text/15 py-6">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-6 font-display text-2xl transition hover:text-lux-accent sm:text-[1.7rem]">

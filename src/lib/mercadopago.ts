@@ -4,9 +4,12 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { payments, subscriptions } from "@/db/schema";
 import { APP_NAME, APP_URL } from "./config";
+import { firstChargeDate, periodEndAfterPayment } from "./subscription";
 
 /**
- * Suscripción mensual con Mercado Pago (API de "preapproval": débito automático).
+ * Suscripción mensual con Mercado Pago (API de "preapproval": débito automático, como Netflix).
+ * El negocio carga su tarjeta una vez y Mercado Pago cobra solo todos los meses.
+ * Si cancela (desde el panel o desde su cuenta de Mercado Pago), no se cobra más.
  * Se activa al completar MP_ACCESS_TOKEN y MP_WEBHOOK_SECRET en el .env.
  * Docs: https://www.mercadopago.com.ar/developers/es/docs/subscriptions
  */
@@ -30,23 +33,74 @@ type Preapproval = {
   init_point: string;
   external_reference: string;
   next_payment_date?: string;
+  auto_recurring?: { transaction_amount: number };
 };
 
-/** Crea la suscripción en Mercado Pago y devuelve el link de pago. */
-export async function createCheckout(businessId: number, payerEmail: string, price: number) {
+const getPreapproval = (id: string) => mp<Preapproval>(`/preapproval/${id}`);
+const cancelPreapproval = (id: string) => mp<Preapproval>(`/preapproval/${id}`, { method: "PUT", body: JSON.stringify({ status: "cancelled" }) });
+
+async function getSub(businessId: number) {
+  const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.businessId, businessId));
+  return sub;
+}
+
+/**
+ * Crea el débito automático y devuelve el link donde el negocio carga su tarjeta.
+ * Si todavía tiene días de prueba (o un mes pagado), el primer cobro es cuando terminan:
+ * cargar la tarjeta antes no le hace perder nada.
+ */
+export async function createCheckout(businessId: number, payerEmail: string, amount: number) {
+  const sub = await getSub(businessId);
+  if (!sub) throw new Error("Sin suscripción");
+
+  // No dejar débitos viejos sueltos: si hay uno pendiente con el mismo precio se reutiliza; si no, se cancela.
+  if (sub.providerRef) {
+    const old = await getPreapproval(sub.providerRef).catch(() => null);
+    if (old?.status === "authorized") throw new Error("El débito automático ya está activo.");
+    if (old?.status === "pending" && old.auto_recurring?.transaction_amount === amount) return old.init_point;
+    if (old && old.status !== "cancelled") await cancelPreapproval(old.id).catch(() => null);
+  }
+
+  const start = firstChargeDate(sub);
   const p = await mp<Preapproval>("/preapproval", {
     method: "POST",
     body: JSON.stringify({
       reason: `${APP_NAME} · suscripción mensual`,
       external_reference: String(businessId),
       payer_email: payerEmail,
-      auto_recurring: { frequency: 1, frequency_type: "months", transaction_amount: price, currency_id: "ARS" },
+      auto_recurring: {
+        frequency: 1,
+        frequency_type: "months",
+        transaction_amount: amount,
+        currency_id: "ARS",
+        ...(start ? { start_date: start.toISOString() } : {}),
+      },
       back_url: `${APP_URL}/negocio/suscripcion?mp=volver`,
       status: "pending",
     }),
   });
-  await db.update(subscriptions).set({ providerRef: p.id, updatedAt: new Date() }).where(eq(subscriptions.businessId, businessId));
+  await db.update(subscriptions).set({ providerRef: p.id, updatedAt: new Date() }).where(eq(subscriptions.id, sub.id));
   return p.init_point;
+}
+
+/**
+ * Cancela el débito automático: Mercado Pago no vuelve a cobrar.
+ * El negocio sigue usando el sistema hasta el final de lo que ya pagó (o de la prueba).
+ */
+export async function cancelSubscription(businessId: number) {
+  const sub = await getSub(businessId);
+  if (!sub) return;
+  if (sub.providerRef) await cancelPreapproval(sub.providerRef);
+  await markCanceled(sub);
+}
+
+async function markCanceled(sub: typeof subscriptions.$inferSelect) {
+  const trialLeft = sub.trialEndsAt && sub.trialEndsAt > new Date() ? sub.trialEndsAt : null;
+  const paidUntil = sub.currentPeriodEnd && trialLeft ? (sub.currentPeriodEnd > trialLeft ? sub.currentPeriodEnd : trialLeft) : (sub.currentPeriodEnd ?? trialLeft);
+  await db
+    .update(subscriptions)
+    .set({ status: "canceled", currentPeriodEnd: paidUntil, updatedAt: new Date() })
+    .where(eq(subscriptions.id, sub.id));
 }
 
 /** Verifica la firma de los avisos (header x-signature). */
@@ -61,37 +115,46 @@ export function validSignature(req: Request, dataId: string) {
   return expected.length === parts.v1.length && timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1));
 }
 
-const addMonth = (d: Date) => {
-  const n = new Date(d);
-  n.setUTCMonth(n.getUTCMonth() + 1);
-  return n;
-};
-
 /** Procesa un aviso de Mercado Pago. Es idempotente: repetir el mismo aviso no duplica nada. */
 export async function handleNotification(type: string, id: string) {
   if (type === "subscription_preapproval") {
-    const p = await mp<Preapproval>(`/preapproval/${id}`);
-    const businessId = Number(p.external_reference);
-    if (!businessId) return;
-    const status = p.status === "authorized" ? "active" : p.status === "cancelled" ? "canceled" : p.status === "paused" ? "past_due" : null;
-    if (!status) return;
-    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.businessId, businessId));
+    const p = await getPreapproval(id);
+    const sub = await getSub(Number(p.external_reference));
     if (!sub) return;
-    await db
-      .update(subscriptions)
-      .set({
-        status,
-        providerRef: p.id,
-        // Al autorizar, si venía de la prueba, el período arranca cuando termina la prueba.
-        currentPeriodEnd:
-          status === "active" && !sub.currentPeriodEnd
-            ? sub.trialEndsAt && sub.trialEndsAt > new Date()
-              ? sub.trialEndsAt
-              : addMonth(new Date())
-            : sub.currentPeriodEnd,
-        updatedAt: new Date(),
-      })
-      .where(eq(subscriptions.businessId, businessId));
+
+    // Aviso de un débito que no es el vigente del negocio.
+    if (sub.providerRef && sub.providerRef !== p.id) {
+      if (p.status !== "authorized") return; // uno viejo: no cambia nada
+      const current = await getPreapproval(sub.providerRef).catch(() => null);
+      if (current?.status === "authorized") {
+        await cancelPreapproval(p.id); // duplicado: se cancela para no cobrar dos veces
+        return;
+      }
+      if (current && current.status !== "cancelled") await cancelPreapproval(current.id).catch(() => null);
+    }
+
+    if (p.status === "cancelled") {
+      // Lo canceló desde Mercado Pago, desvinculó la tarjeta o MP dejó de reintentar el cobro.
+      if (sub.status !== "canceled") await markCanceled(sub);
+      return;
+    }
+    if (p.status === "paused") {
+      await db.update(subscriptions).set({ status: "past_due", providerRef: p.id, updatedAt: new Date() }).where(eq(subscriptions.id, sub.id));
+      return;
+    }
+    if (p.status === "authorized") {
+      // Tarjeta cargada. Si le quedaba prueba o un mes pagado, lo conserva; si no, el primer cobro se hace ya.
+      const keep = firstChargeDate(sub);
+      await db
+        .update(subscriptions)
+        .set({
+          status: "active",
+          providerRef: p.id,
+          currentPeriodEnd: sub.status === "active" && sub.currentPeriodEnd ? sub.currentPeriodEnd : (keep ?? new Date()),
+          updatedAt: new Date(),
+        })
+        .where(eq(subscriptions.id, sub.id));
+    }
     return;
   }
 
@@ -109,8 +172,7 @@ export async function handleNotification(type: string, id: string) {
     const ref = `mp:${ap.payment.id}`;
     const [exists] = await db.select({ id: payments.id }).from(payments).where(eq(payments.providerRef, ref));
     if (exists) return;
-    const base = sub.currentPeriodEnd && sub.currentPeriodEnd > new Date() ? sub.currentPeriodEnd : new Date();
-    const periodEnd = addMonth(base);
+    const periodEnd = periodEndAfterPayment(sub.currentPeriodEnd, new Date());
     await db.transaction(async (tx) => {
       await tx.insert(payments).values({
         businessId: sub.businessId,
@@ -122,7 +184,8 @@ export async function handleNotification(type: string, id: string) {
       });
       await tx
         .update(subscriptions)
-        .set({ status: "active", currentPeriodEnd: periodEnd, updatedAt: new Date() })
+        // Si ya estaba cancelada, el cobro igual se registra pero no se reactiva el débito.
+        .set({ status: sub.status === "canceled" ? "canceled" : "active", currentPeriodEnd: periodEnd, updatedAt: new Date() })
         .where(eq(subscriptions.id, sub.id));
     });
   }

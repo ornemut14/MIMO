@@ -1,0 +1,1 @@
+ALTER TABLE `subscriptions` ADD `amount` decimal(12,2);

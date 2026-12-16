@@ -10,14 +10,21 @@ export const metadata: Metadata = { title: "Precio y prueba" };
 
 export default async function AdminSettings() {
   await requireSuperadmin();
-  const { price, trialDays } = await getSettings();
+  const { regularPrice, launchPrice, trialDays } = await getSettings();
   return (
     <div className="max-w-xl space-y-6">
       <PageHeader title="Precio y prueba" subtitle="La suscripción única que paga cada negocio." />
       <Card>
         <ActionForm action={saveSettingsAction}>
-          <Field label="Precio mensual (ARS)" name="price">
-            <input id="price" name="price" type="number" min={0} step="1" defaultValue={price} className="input" />
+          <Field label="Precio mensual normal (ARS)" name="price">
+            <input id="price" name="price" type="number" min={0} step="1" defaultValue={regularPrice} className="input" />
+          </Field>
+          <Field
+            label="Precio de lanzamiento (ARS)"
+            name="launchPrice"
+            hint="Lo pagan los negocios que se registren mientras esté vigente, y lo mantienen mientras sigan suscriptos. Poné 0 para dejar de usarlo."
+          >
+            <input id="launchPrice" name="launchPrice" type="number" min={0} step="1" defaultValue={launchPrice} className="input" />
           </Field>
           <Field label="Días de prueba gratis" name="trialDays" hint="Se aplica a los negocios que se registren de ahora en más.">
             <input id="trialDays" name="trialDays" type="number" min={0} max={365} defaultValue={trialDays} className="input" />

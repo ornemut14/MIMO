@@ -8,6 +8,13 @@
       "when": 1797432591650,
       "tag": "0000_inicial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1797435074249,
+      "tag": "0001_precio_por_negocio",
+      "breakpoints": true
     }
   ]
 }

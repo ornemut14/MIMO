@@ -1,4 +1,4 @@
-import { daysUntil } from "./utils";
+import { daysUntil, fmtDate } from "./utils";
 
 type Sub = {
   status: "trialing" | "active" | "past_due" | "suspended" | "canceled";
@@ -20,7 +20,13 @@ export type Access = {
 export function subscriptionAccess(sub: Sub, now = new Date()): Access {
   if (!sub) return { active: false, label: "Sin suscripción", tone: "bad", daysLeft: null };
   if (sub.status === "suspended") return { active: false, label: "Suspendida", tone: "bad", daysLeft: null };
-  if (sub.status === "canceled") return { active: false, label: "Cancelada", tone: "bad", daysLeft: null };
+
+  // Cancelada: no se cobra más, pero sigue andando hasta el final de lo que ya pagó (como Netflix).
+  if (sub.status === "canceled") {
+    const end = sub.currentPeriodEnd;
+    if (end && end > now) return { active: true, label: `Cancelada · activa hasta el ${fmtDate(end)}`, tone: "warn", daysLeft: daysUntil(end) };
+    return { active: false, label: "Cancelada", tone: "bad", daysLeft: null };
+  }
 
   if (sub.status === "trialing") {
     const d = daysUntil(sub.trialEndsAt);
@@ -31,8 +37,35 @@ export function subscriptionAccess(sub: Sub, now = new Date()): Access {
 
   const end = sub.currentPeriodEnd;
   const d = daysUntil(end);
-  if (!end || end > now) return { active: true, label: "Activa", tone: d !== null && d <= 3 ? "warn" : "ok", daysLeft: d };
-  if (end.getTime() + GRACE_DAYS * 86_400_000 > now.getTime())
-    return { active: true, label: "Pago pendiente", tone: "warn", daysLeft: d };
+  if (sub.status === "past_due" && (!end || end <= now)) {
+    if (end && end.getTime() + GRACE_DAYS * 86_400_000 > now.getTime()) return { active: true, label: "Pago rechazado", tone: "warn", daysLeft: d };
+    return { active: false, label: "Pago rechazado", tone: "bad", daysLeft: d };
+  }
+  if (!end || end > now) return { active: true, label: "Activa", tone: "ok", daysLeft: d };
+  if (end.getTime() + GRACE_DAYS * 86_400_000 > now.getTime()) return { active: true, label: "Pago pendiente", tone: "warn", daysLeft: d };
   return { active: false, label: "Vencida", tone: "bad", daysLeft: d };
+}
+
+export const addMonth = (d: Date) => {
+  const n = new Date(d);
+  n.setUTCMonth(n.getUTCMonth() + 1);
+  return n;
+};
+
+/**
+ * Cuándo hacer el primer débito al cargar la tarjeta: cuando termina lo que ya tiene
+ * (prueba gratis o un período pagado). Si no le queda nada, en el momento (null).
+ */
+export function firstChargeDate(sub: NonNullable<Sub>, now = new Date()): Date | null {
+  const candidates = [sub.status === "trialing" ? sub.trialEndsAt : null, sub.currentPeriodEnd].filter(
+    (d): d is Date => !!d && d.getTime() > now.getTime() + 3_600_000,
+  );
+  if (!candidates.length) return null;
+  return new Date(Math.max(...candidates.map((d) => d.getTime())));
+}
+
+/** Hasta cuándo queda pagado después de un cobro aprobado: un mes desde el vencimiento (o desde hoy si ya venció). */
+export function periodEndAfterPayment(currentPeriodEnd: Date | null, paidAt: Date) {
+  const base = currentPeriodEnd && currentPeriodEnd > paidAt ? currentPeriodEnd : paidAt;
+  return addMonth(base);
 }
