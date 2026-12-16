@@ -202,7 +202,7 @@ export default async function Landing() {
                 Crear mi tarjeta gratis
               </Link>
               <Link
-                href="/registro"
+                href="/ingresar"
                 className="rounded-full border border-lux-text/30 px-9 py-4 text-[12px] font-semibold uppercase tracking-[0.22em] text-lux-text transition hover:border-lux-text"
               >
                 Soy clienta

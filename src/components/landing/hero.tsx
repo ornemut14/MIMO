@@ -111,7 +111,7 @@ export function Hero({ trialDays }: { trialDays: number }) {
               <span className="transition group-hover:translate-x-1">→</span>
             </Link>
             <Link
-              href="/registro"
+              href="/ingresar"
               className="rounded-full border border-lux-text/30 px-7 py-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-lux-text transition hover:border-lux-text"
             >
               Soy clienta
