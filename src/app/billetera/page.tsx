@@ -25,7 +25,7 @@ export default async function WalletPage() {
 
       <Link
         href="/billetera/qr"
-        className="mt-6 flex items-center gap-4 rounded-3xl bg-ink p-4 pr-5 text-white shadow-xl shadow-stone-900/10 transition active:scale-[.99]"
+        className="mt-6 flex items-center gap-4 rounded-3xl bg-ink p-4 pr-5 text-cream shadow-xl shadow-stone-900/10 transition active:scale-[.99]"
       >
         <div className="qr size-20 shrink-0 rounded-2xl bg-white p-1.5" dangerouslySetInnerHTML={{ __html: svg }} />
         <div className="flex-1">

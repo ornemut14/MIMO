@@ -4,29 +4,44 @@
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display), ui-serif, Georgia, serif;
 
-  /* Violeta profundo y elegante como color de marca, con un dorado suave de acento. */
-  --color-brand-50: #f6f3fe;
-  --color-brand-100: #ece6fd;
-  --color-brand-200: #d9cefb;
-  --color-brand-300: #b9a6f6;
-  --color-brand-500: #7c5ce6;
-  --color-brand-600: #6440d4;
-  --color-brand-700: #5232b3;
-  --color-brand-800: #3d2585;
-  --color-brand-900: #241650;
-  --color-gold: #d9a74a;
-  --color-cream: #faf8f5;
-  --color-ink: #1c1917;
+  /* Paleta única del sistema (la misma de la landing): espresso, crema y caramelo.
+     brand-* va del caramel claro (50) al espresso (900). */
+  --color-brand-50: #faf4ee;
+  --color-brand-100: #f3e7da;
+  --color-brand-200: #e7d2bb;
+  --color-brand-300: #d6b592;
+  --color-brand-400: #c9a27e;
+  --color-brand-500: #b0845f;
+  --color-brand-600: #8b5e45;
+  --color-brand-700: #6f4a36;
+  --color-brand-800: #3a2a21;
+  --color-brand-900: #1b1410;
+  --color-gold: #c9a27e;
+  --color-cream: #f7f1ea;
+  --color-ink: #1b1410;
+  --color-white: #fffdfa;
 
-  /* Paleta de la landing (estilo lujo cálido: espresso, crema y caramelo).
-     Para cambiar la paleta de toda la landing, alcanza con tocar estas variables. */
-  --color-lux-bg: #120d0a;
-  --color-lux-bg2: #1b1410;
+  /* Grises cálidos, con el mismo tono tostado de la landing. */
+  --color-stone-50: #faf6f1;
+  --color-stone-100: #f2ebe2;
+  --color-stone-200: #e5dacd;
+  --color-stone-300: #d2c3b2;
+  --color-stone-400: #a39282;
+  --color-stone-500: #7a6a5d;
+  --color-stone-600: #5f5046;
+  --color-stone-700: #4a3d34;
+  --color-stone-800: #33281f;
+  --color-stone-900: #1f1712;
+  --color-stone-950: #120d0a;
+
+  /* Nombres que usa la landing: apuntan a la misma paleta del sistema. */
+  --color-lux-bg: var(--color-stone-950);
+  --color-lux-bg2: var(--color-brand-900);
   --color-lux-card: #251b16;
   --color-lux-text: #f2e8dc;
   --color-lux-muted: #b3a493;
-  --color-lux-accent: #c9a27e;
-  --color-lux-accent2: #8b5e45;
+  --color-lux-accent: var(--color-brand-400);
+  --color-lux-accent2: var(--color-brand-600);
 
   --animate-marquee: marquee 40s linear infinite;
   --animate-float: float 7s ease-in-out infinite;

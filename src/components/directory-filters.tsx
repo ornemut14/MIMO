@@ -31,7 +31,7 @@ export function DirectoryFilters({
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         <Link
           href={href()}
-          className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ring-1", !category ? "bg-ink text-white ring-ink" : "bg-white text-stone-600 ring-stone-200")}
+          className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ring-1", !category ? "bg-ink text-cream ring-ink" : "bg-white text-stone-600 ring-stone-200")}
         >
           Todos
         </Link>
@@ -41,7 +41,7 @@ export function DirectoryFilters({
             href={href(c.slug)}
             className={cn(
               "shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ring-1",
-              category === c.slug ? "bg-ink text-white ring-ink" : "bg-white text-stone-600 ring-stone-200",
+              category === c.slug ? "bg-ink text-cream ring-ink" : "bg-white text-stone-600 ring-stone-200",
             )}
           >
             {c.name}

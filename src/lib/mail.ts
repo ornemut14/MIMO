@@ -10,12 +10,12 @@ const transport = nodemailer.createTransport({
 });
 
 function layout(title: string, body: string, cta?: { label: string; url: string }) {
-  return `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f6f5fb;padding:24px">
-  <div style="max-width:480px;margin:auto;background:#fff;border-radius:16px;padding:28px">
-    <h2 style="margin:0 0 4px;color:#2e1065">${APP_NAME}</h2>
+  return `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f7f1ea;padding:24px">
+  <div style="max-width:480px;margin:auto;background:#fffdfa;border-radius:16px;padding:28px">
+    <h2 style="margin:0 0 4px;color:#1b1410;font-family:Georgia,serif;letter-spacing:.08em;text-transform:uppercase">${APP_NAME}</h2>
     <h3 style="margin:16px 0 8px;color:#111">${title}</h3>
     <p style="color:#333;line-height:1.5">${body}</p>
-    ${cta ? `<p style="margin:24px 0"><a href="${cta.url}" style="background:#7c3aed;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;display:inline-block">${cta.label}</a></p>
+    ${cta ? `<p style="margin:24px 0"><a href="${cta.url}" style="background:#1b1410;color:#f2e8dc;padding:12px 20px;border-radius:10px;text-decoration:none;display:inline-block">${cta.label}</a></p>
     <p style="color:#777;font-size:12px">Si el botón no funciona, copiá este enlace:<br>${cta.url}</p>` : ""}
   </div></body></html>`;
 }

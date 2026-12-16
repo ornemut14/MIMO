@@ -65,7 +65,7 @@ export default async function ClientPage({ params }: PageProps<"/negocio/cliente
       {pendingRewards.length > 0 && (
         <Card className="mt-6 border-gold/50 bg-gold/5">
           <h2 className="flex items-center gap-2 font-semibold">
-            <Gift className="size-5 text-[#b07f22]" /> Premios para entregar
+            <Gift className="size-5 text-brand-600" /> Premios para entregar
           </h2>
           <ul className="mt-3 divide-y divide-gold/20">
             {pendingRewards.map((r) => (

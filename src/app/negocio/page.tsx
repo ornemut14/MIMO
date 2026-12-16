@@ -45,7 +45,7 @@ export default async function BusinessHome({ searchParams }: PageProps<"/negocio
 
       <Link
         href="/negocio/escanear"
-        className="mt-6 flex items-center gap-4 rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-5 text-white shadow-xl shadow-brand-800/20 transition active:scale-[.99]"
+        className="mt-6 flex items-center gap-4 rounded-3xl bg-gradient-to-br from-brand-700 via-brand-800 to-brand-900 p-5 text-cream shadow-xl shadow-brand-900/20 transition active:scale-[.99]"
       >
         <span className="flex size-14 items-center justify-center rounded-2xl bg-white/15">
           <ScanLine className="size-7" />
@@ -102,7 +102,7 @@ export default async function BusinessHome({ searchParams }: PageProps<"/negocio
             <span
               className={cn(
                 "flex size-9 items-center justify-center rounded-full text-sm font-bold",
-                e.kind === "redeem" ? "bg-gold/20 text-[#8a6420]" : "bg-brand-50 text-brand-700",
+                e.kind === "redeem" ? "bg-gold/20 text-brand-700" : "bg-brand-50 text-brand-700",
               )}
             >
               {e.kind === "redeem" ? <Gift className="size-4" /> : e.kind === "joined" ? "+" : `+${e.quantity}`}

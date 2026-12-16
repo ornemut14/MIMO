@@ -114,7 +114,7 @@ export default async function BusinessPublicPage({ params, searchParams }: PageP
                 <ul className="mt-5 space-y-2">
                   {p.rewards.map((r) => (
                     <li key={r.id} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-200">
-                      <Gift className="size-5 text-[#b07f22]" />
+                      <Gift className="size-5 text-brand-600" />
                       <span className="flex-1 font-medium">{r.title}</span>
                       <span className="text-sm text-stone-500">{r.stampsRequired === 1 ? "1 sello" : `${r.stampsRequired} sellos`}</span>
                     </li>

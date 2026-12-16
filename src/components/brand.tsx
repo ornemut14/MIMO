@@ -7,11 +7,11 @@ export function BrandMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex size-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-brand-600 to-brand-900 shadow-sm",
+        "inline-flex size-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-brand-800 to-brand-900 shadow-sm",
         className,
       )}
     >
-      <span className="flex size-[58%] items-center justify-center rounded-full bg-gold ring-2 ring-[#f3d38f]">
+      <span className="flex size-[58%] items-center justify-center rounded-full bg-gold ring-2 ring-brand-200">
         <Star className="size-[55%] fill-brand-900 text-brand-900" />
       </span>
     </span>

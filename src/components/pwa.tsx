@@ -53,7 +53,7 @@ export function PwaRegister() {
 
   if (!waiting) return null;
   return (
-    <div className="fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink p-3 pl-4 text-sm text-white shadow-2xl sm:bottom-6">
+    <div className="fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink p-3 pl-4 text-sm text-cream shadow-2xl sm:bottom-6">
       <RefreshCw className="size-4 shrink-0" />
       <span className="flex-1">Hay una versión nueva disponible.</span>
       <button

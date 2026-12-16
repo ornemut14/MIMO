@@ -127,7 +127,7 @@ async function createBusinessFor(userId: number, businessName: string, categoryI
   const { trialDays } = await getSettings();
   const slug = await uniqueSlug(businessName);
   await db.transaction(async (tx) => {
-    const [res] = await tx.insert(businesses).values({ name: businessName, slug, categoryId });
+    const [res] = await tx.insert(businesses).values({ name: businessName, slug, categoryId, primaryColor: "#8b5e45" });
     await tx.insert(businessMembers).values({ businessId: res.insertId, userId, role: "owner" });
     await tx.insert(subscriptions).values({
       businessId: res.insertId,

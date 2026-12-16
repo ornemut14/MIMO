@@ -40,7 +40,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
       )}
 
       <Card className="overflow-hidden p-0">
-        <div className="bg-gradient-to-br from-brand-700 to-brand-900 p-6 text-white">
+        <div className="bg-gradient-to-br from-brand-800 to-brand-900 p-6 text-cream">
           <p className="text-sm text-white/70">Plan único</p>
           <p className="mt-1 font-display text-5xl">
             {fmtMoney(price)}

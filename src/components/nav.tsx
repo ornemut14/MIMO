@@ -56,7 +56,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
                 <Link
                   href={item.href}
                   aria-label={item.label}
-                  className="-mt-5 flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-lg shadow-brand-700/30 active:scale-95"
+                  className="-mt-5 flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-800 to-brand-900 text-gold shadow-lg shadow-brand-900/30 active:scale-95"
                 >
                   <Icon className="size-6" />
                 </Link>

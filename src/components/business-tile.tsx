@@ -42,7 +42,7 @@ export function BusinessTile({ b }: { b: BusinessTileData }) {
           )}
         </span>
         {b.firstReward && (
-          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-[#8a6420]">
+          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-brand-700">
             <Gift className="size-3" /> {b.firstReward}
           </span>
         )}

@@ -64,7 +64,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/negocio/
               </span>
               <span className="text-right text-sm">
                 <span className="block font-semibold tabular-nums">{Number(r.stamps)} sellos</span>
-                {Number(r.pending) > 0 && <span className="text-xs font-semibold text-[#b07f22]">{r.pending} premio por entregar</span>}
+                {Number(r.pending) > 0 && <span className="text-xs font-semibold text-brand-600">{r.pending} premio por entregar</span>}
               </span>
               <ChevronRight className="size-4 text-stone-300" />
             </Link>

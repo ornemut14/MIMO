@@ -29,7 +29,7 @@ export function ShareButton({ url, title }: { url: string; title: string }) {
         if (navigator.share) navigator.share({ title, url }).catch(() => {});
         else window.open(`https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`, "_blank");
       }}
-      className="inline-flex h-10 items-center gap-2 rounded-xl bg-ink px-3.5 text-sm font-semibold text-white"
+      className="inline-flex h-10 items-center gap-2 rounded-xl bg-ink px-3.5 text-sm font-semibold text-cream"
     >
       <Share2 className="size-4" /> Compartir
     </button>

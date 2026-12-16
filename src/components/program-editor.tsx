@@ -20,13 +20,14 @@ const TYPES: { value: RewardType; label: string; unit?: "%" | "$" }[] = [
 ];
 
 const THEMES = [
+  { name: "Espresso", bg: "#2a1e18", fg: "#f2e8dc", accent: "#c9a27e" },
   { name: "Violeta", bg: "#241650", fg: "#ffffff", accent: "#d9a74a" },
   { name: "Negro y oro", bg: "#111111", fg: "#f5f5f4", accent: "#d9a74a" },
   { name: "Rosa", bg: "#fdf2f4", fg: "#4a1d2c", accent: "#c2547a" },
   { name: "Nude", bg: "#f3e9dc", fg: "#3b2a1a", accent: "#a47148" },
   { name: "Verde", bg: "#12372a", fg: "#f1f5f2", accent: "#9fd8b4" },
   { name: "Celeste", bg: "#e6f1fb", fg: "#0f2b46", accent: "#2f7fd1" },
-  { name: "Blanco", bg: "#ffffff", fg: "#1c1917", accent: "#6440d4" },
+  { name: "Blanco", bg: "#ffffff", fg: "#1b1410", accent: "#8b5e45" },
 ];
 
 const k = () => Math.random().toString(36).slice(2);
@@ -148,7 +149,7 @@ export function ProgramEditor({
                   <div key={r.key} className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="flex items-center gap-1.5 text-sm font-medium">
-                        <Gift className="size-4 text-[#b07f22]" /> Al sello
+                        <Gift className="size-4 text-brand-600" /> Al sello
                       </span>
                       <select
                         value={r.stampsRequired}
@@ -339,7 +340,7 @@ export function ProgramEditor({
           type="button"
           onClick={save}
           disabled={pending}
-          className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 text-base font-semibold text-white shadow-lg shadow-brand-700/20 hover:bg-brand-700 disabled:opacity-60"
+          className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-brand-900 text-base font-semibold text-cream shadow-lg shadow-brand-900/20 hover:bg-brand-700 disabled:opacity-60"
         >
           {pending && <Loader2 className="size-5 animate-spin" />}
           {initial?.id ? "Guardar cambios" : "Crear tarjeta"}

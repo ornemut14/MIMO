@@ -3,11 +3,11 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const variants = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 shadow-sm shadow-brand-600/20",
+  primary: "bg-brand-900 text-cream hover:bg-brand-700 shadow-sm shadow-brand-900/20",
   secondary: "bg-white text-stone-900 border border-stone-300 hover:bg-stone-50",
   ghost: "text-stone-700 hover:bg-stone-100",
   danger: "bg-red-600 text-white hover:bg-red-700",
-  dark: "bg-stone-900 text-white hover:bg-stone-800",
+  dark: "bg-brand-900 text-cream hover:bg-brand-800",
 };
 const sizes = { sm: "h-9 px-3 text-sm", md: "h-11 px-4 text-[15px]", lg: "h-13 px-6 text-base" };
 

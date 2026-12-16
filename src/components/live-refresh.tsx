@@ -44,7 +44,7 @@ export function LiveRefresh() {
 
   if (!toast) return null;
   return (
-    <div className="animate-pop fixed inset-x-4 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-2xl bg-ink px-4 py-3.5 text-white shadow-2xl pt-safe">
+    <div className="animate-pop fixed inset-x-4 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-2xl bg-ink px-4 py-3.5 text-cream shadow-2xl pt-safe">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold text-brand-900">
         <Sparkles className="size-5" />
       </span>

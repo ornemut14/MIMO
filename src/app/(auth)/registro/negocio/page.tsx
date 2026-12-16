@@ -20,7 +20,7 @@ export default async function RegisterBusinessPage() {
   ]);
   return (
     <>
-      <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-[#8a6420]">
+      <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-brand-700">
         {trialDays} días gratis · sin tarjeta de crédito
       </p>
       <h1 className="font-display text-4xl">Registrá tu negocio</h1>

@@ -61,7 +61,7 @@ export function StampManager({
           </p>
           {done.completed > 0 && <p className="mt-1 text-sm text-emerald-800">¡Completó la tarjeta! Ya empezó una nueva.</p>}
           {done.unlocked.length > 0 && (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/20 px-3 py-1 text-sm font-semibold text-[#8a6420]">
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/20 px-3 py-1 text-sm font-semibold text-brand-700">
               <Gift className="size-4" /> Ganó: {done.unlocked.join(", ")}
             </p>
           )}
@@ -101,7 +101,7 @@ export function StampManager({
                 onClick={() => setQty(n)}
                 className={cn(
                   "rounded-full px-3 py-1 text-xs font-semibold ring-1",
-                  qty === n ? "bg-ink text-white ring-ink" : "bg-white text-stone-600 ring-stone-200",
+                  qty === n ? "bg-ink text-cream ring-ink" : "bg-white text-stone-600 ring-stone-200",
                 )}
               >
                 {n === 1 ? "Vino sola/o" : n === 2 ? "Vino acompañada/o" : "3 sellos"}
@@ -117,7 +117,7 @@ export function StampManager({
             type="button"
             onClick={save}
             disabled={pending || disabled}
-            className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-700 text-lg font-semibold text-white shadow-lg shadow-brand-700/25 active:scale-[.99] disabled:opacity-60"
+            className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-900 to-brand-800 text-lg font-semibold text-cream shadow-lg shadow-brand-900/25 active:scale-[.99] disabled:opacity-60"
           >
             {pending ? <Loader2 className="size-5 animate-spin" /> : null}
             {pending ? "Guardando…" : `Guardar ${qty === 1 ? "sello" : `${qty} sellos`}`}
@@ -167,7 +167,7 @@ export function RedeemButton({ id, title }: { id: number; title: string }) {
     <button
       onClick={() => setState("confirm")}
       title={`Entregar: ${title}`}
-      className="rounded-xl bg-ink px-3.5 py-2 text-sm font-semibold text-white active:scale-95"
+      className="rounded-xl bg-ink px-3.5 py-2 text-sm font-semibold text-cream active:scale-95"
     >
       Entregar
     </button>
