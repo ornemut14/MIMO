@@ -83,13 +83,16 @@ h3 {
   padding-top: env(safe-area-inset-top);
 }
 
-.input {
-  @apply w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-[15px] outline-none transition
-    placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 disabled:bg-stone-100;
-}
+/* En la capa "components" para que las clases utilitarias (pl-11, h-12…) puedan pisarlas. */
+@layer components {
+  .input {
+    @apply w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-[15px] outline-none transition
+      placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 disabled:bg-stone-100;
+  }
 
-.label {
-  @apply mb-1.5 block text-sm font-medium text-stone-700;
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-stone-700;
+  }
 }
 
 @keyframes pop {
