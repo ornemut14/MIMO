@@ -1,0 +1,49 @@
+# Producción con Docker:
+#   1) Copiá .env.example como .env y completá APP_URL, SMTP_*, contraseñas, etc.
+#   2) docker compose up -d db
+#   3) docker compose run --rm setup      (crea las tablas y el superadmin; una sola vez)
+#   4) docker compose up -d app
+# La app queda en el puerto 3000: poné delante un proxy con HTTPS (Caddy, Nginx, etc.).
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: tarjetero
+      MYSQL_USER: tarjetero
+      MYSQL_PASSWORD: ${DB_PASSWORD:-cambiar-esta-clave-db}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-cambiar-esta-clave-root}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      retries: 20
+
+  setup:
+    build: { context: ., target: builder }
+    profiles: ["setup"]
+    env_file: .env
+    environment:
+      DATABASE_URL: mysql://tarjetero:${DB_PASSWORD:-cambiar-esta-clave-db}@db:3306/tarjetero
+    command: sh -c "npx drizzle-kit migrate && npx tsx scripts/seed.ts"
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: mysql://tarjetero:${DB_PASSWORD:-cambiar-esta-clave-db}@db:3306/tarjetero
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads:/app/storage
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  db-data:
+  uploads:

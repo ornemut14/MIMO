@@ -1,0 +1,37 @@
+import "server-only";
+import nodemailer from "nodemailer";
+import { APP_NAME } from "./config";
+
+const transport = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || "127.0.0.1",
+  port: Number(process.env.SMTP_PORT || 1025),
+  secure: Number(process.env.SMTP_PORT) === 465,
+  auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+});
+
+function layout(title: string, body: string, cta?: { label: string; url: string }) {
+  return `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f6f5fb;padding:24px">
+  <div style="max-width:480px;margin:auto;background:#fff;border-radius:16px;padding:28px">
+    <h2 style="margin:0 0 4px;color:#2e1065">${APP_NAME}</h2>
+    <h3 style="margin:16px 0 8px;color:#111">${title}</h3>
+    <p style="color:#333;line-height:1.5">${body}</p>
+    ${cta ? `<p style="margin:24px 0"><a href="${cta.url}" style="background:#7c3aed;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;display:inline-block">${cta.label}</a></p>
+    <p style="color:#777;font-size:12px">Si el botón no funciona, copiá este enlace:<br>${cta.url}</p>` : ""}
+  </div></body></html>`;
+}
+
+/** Envía un mail. Si falla (por ejemplo, sin servidor de correo), lo deja en la consola. */
+export async function sendMail(to: string, subject: string, title: string, body: string, cta?: { label: string; url: string }) {
+  try {
+    await transport.sendMail({
+      from: process.env.MAIL_FROM || `${APP_NAME} <no-responder@localhost>`,
+      to,
+      subject,
+      html: layout(title, body, cta),
+      text: `${title}\n\n${body.replace(/<[^>]+>/g, "")}${cta ? `\n\n${cta.label}: ${cta.url}` : ""}`,
+    });
+  } catch (err) {
+    console.error(`[mail] No se pudo enviar "${subject}" a ${to}:`, (err as Error).message);
+    if (cta) console.info(`[mail] Enlace: ${cta.url}`);
+  }
+}

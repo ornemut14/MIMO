@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), ui-serif, Georgia, serif;
+
+  /* Violeta profundo y elegante como color de marca, con un dorado suave de acento. */
+  --color-brand-50: #f6f3fe;
+  --color-brand-100: #ece6fd;
+  --color-brand-200: #d9cefb;
+  --color-brand-300: #b9a6f6;
+  --color-brand-500: #7c5ce6;
+  --color-brand-600: #6440d4;
+  --color-brand-700: #5232b3;
+  --color-brand-800: #3d2585;
+  --color-brand-900: #241650;
+  --color-gold: #d9a74a;
+  --color-cream: #faf8f5;
+  --color-ink: #1c1917;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-cream text-ink antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+/* Áreas seguras del celular cuando la app está instalada (notch, barra inferior). */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.input {
+  @apply w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-[15px] outline-none transition
+    placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 disabled:bg-stone-100;
+}
+
+.label {
+  @apply mb-1.5 block text-sm font-medium text-stone-700;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.animate-pop {
+  animation: pop 0.35s ease-out both;
+}
+
+/* QR generado en SVG: ocupa todo su contenedor. */
+.qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

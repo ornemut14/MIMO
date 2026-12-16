@@ -1,0 +1,28 @@
+import { APP_NAME } from "@/lib/config";
+import { LegalPage } from "@/components/legal";
+
+export const metadata = { title: "Política de privacidad" };
+
+// Texto base: conviene que lo revise un profesional antes de publicar (Ley 25.326 de Protección de Datos Personales).
+export default function Privacy() {
+  return (
+    <LegalPage title="Política de privacidad" updated="16/12/2026">
+      <h2>Qué datos guardamos</h2>
+      <ul>
+        <li>De los clientes: nombre, email, celular (opcional) y el historial de sellos y premios en cada negocio.</li>
+        <li>De los negocios: nombre, rubro, datos de contacto, logo y los datos de la suscripción.</li>
+      </ul>
+      <h2>Para qué los usamos</h2>
+      <p>Solo para que funcionen las tarjetas de fidelización: identificar al cliente al escanear su QR, registrar sellos y premios, y avisar novedades de la cuenta.</p>
+      <h2>Quién los ve</h2>
+      <p>
+        Cada negocio ve únicamente a sus propios clientes (nombre, celular e historial en ese negocio). Ningún negocio puede ver los datos de
+        otro. El QR de cada cliente no contiene datos personales: es solo un código.
+      </p>
+      <h2>Tus derechos</h2>
+      <p>Podés pedir el acceso, la corrección o la eliminación de tus datos escribiéndonos. {APP_NAME} no vende ni cede tus datos a terceros.</p>
+      <h2>Seguridad</h2>
+      <p>Las contraseñas se guardan cifradas y la conexión es segura (HTTPS).</p>
+    </LegalPage>
+  );
+}

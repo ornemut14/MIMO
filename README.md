@@ -1,0 +1,103 @@
+# Tarjetero
+
+Tarjetas de fidelización digitales para peluquerías, barberías, uñas, estética, pestañas, masajes y otros negocios de belleza.
+
+- **Negocios:** se registran solos con 14 días de prueba gratis, diseñan su tarjeta de sellos (cantidad, premios intermedios y finales, colores, logo), escanean el QR del cliente y le cargan sellos o le entregan premios.
+- **Clientes:** tienen un QR único y fijo, y una billetera con las tarjetas de todos los negocios a los que se suman. Ven sus sellos y premios actualizarse al instante.
+- **Superadministrador:** ve todos los negocios, registra pagos, extiende pruebas, suspende cuentas y configura el precio del plan y los días de prueba.
+- Se instala en el celular como app (PWA), sin pasar por las tiendas.
+
+## Tecnología
+
+| Parte | Elección |
+| --- | --- |
+| Aplicación (front y back) | Next.js 16 (App Router, Server Actions) + React 19 + TypeScript |
+| Estilos | Tailwind CSS 4 |
+| Base de datos | MySQL 8 con Drizzle ORM |
+| Tiempo real | Server-Sent Events (`/api/stream`) |
+| Cobros | Mercado Pago, suscripción con débito automático (opcional) |
+| Mails | SMTP (en desarrollo, Mailpit de Laragon) |
+
+## Puesta en marcha (desarrollo, con Laragon)
+
+1. Iniciá **MySQL** en Laragon. Si querés ver los mails, iniciá también **Mailpit** (http://localhost:8025).
+2. Creá la base `tarjetero`, por ejemplo con HeidiSQL o con:
+   ```bash
+   mysql -uroot -e "CREATE DATABASE tarjetero CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+   ```
+3. Instalá y configurá:
+   ```bash
+   npm install
+   cp .env.example .env      # revisá los valores
+   npm run db:push           # crea las tablas
+   npm run db:seed           # rubros, configuración y superadmin
+   npm run dev
+   ```
+4. Abrí http://localhost:3000. El superadmin es el de `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` en `.env`: cambiá esa contraseña.
+
+Sin servidor de correo, los links de verificación y recuperación de contraseña se muestran en la consola de `npm run dev`.
+
+### Comandos útiles
+
+| Comando | Para qué |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo |
+| `npm test` | Pruebas de la lógica de sellos y premios |
+| `npm run lint` / `npm run typecheck` | Revisión de código y de tipos |
+| `npm run build` | Compilación de producción |
+| `npm run db:generate` | Genera una migración SQL nueva después de cambiar `src/db/schema.ts` |
+| `npm run db:migrate` | Aplica las migraciones (bases nuevas o producción) |
+
+## Producción con Docker
+
+```bash
+cp .env.example .env          # completá APP_URL, SMTP_*, contraseñas, Mercado Pago…
+docker compose up -d db
+docker compose run --rm setup # crea las tablas y el superadmin (una sola vez)
+docker compose up -d app
+```
+
+La app escucha en el puerto 3000: poné delante un proxy con HTTPS (Caddy o Nginx). **HTTPS es obligatorio en producción:** la cámara del celular para escanear QR y la instalación como app solo funcionan con HTTPS.
+
+Los logos se guardan en el volumen `uploads`; la base, en `db-data`. Hacé copias de seguridad de los dos.
+
+> El tiempo real y el límite de intentos de login viven en la memoria del proceso: corré **una sola instancia** de la app. Para varias instancias hace falta sumar Redis.
+
+## Mercado Pago
+
+1. Creá una aplicación en https://www.mercadopago.com.ar/developers y copiá el **Access Token** de producción en `MP_ACCESS_TOKEN`.
+2. En **Webhooks**, configurá la URL `https://TU-DOMINIO/api/mercadopago/webhook` con los eventos de **planes y suscripciones**, y copiá la **clave secreta** en `MP_WEBHOOK_SECRET`.
+3. Desde el panel del negocio, **Suscripción → Pagar con Mercado Pago** abre el alta del débito automático.
+
+Si esas variables quedan vacías, el botón no aparece y los pagos se registran a mano desde **Administración → Negocios**.
+
+> La integración está hecha según la documentación de Mercado Pago pero **no fue probada con credenciales reales**. Probala con las credenciales de prueba antes de cobrar.
+
+## Estructura
+
+```
+src/
+  app/
+    (public)/        landing, directorio, página de cada negocio, términos
+    (auth)/          ingresar, registro, recuperar contraseña
+    billetera/       app del cliente: tarjetas, QR, premios, perfil
+    negocio/         panel del negocio: escanear, clientes, tarjetas, actividad, ajustes
+    admin/           panel del superadministrador
+    c/[code]/        destino del QR del cliente
+    api/             tiempo real y webhook de Mercado Pago
+  components/        interfaz (tarjeta de sellos, escáner, formularios…)
+  db/schema.ts       tablas
+  lib/
+    loyalty.ts       sellos, premios y renovación de tarjetas (transacciones)
+    stamps.ts        reglas puras de sellos (con pruebas)
+    auth.ts          sesiones, permisos
+drizzle/             migraciones SQL
+scripts/seed.ts      datos iniciales
+```
+
+## Pendiente para próximas versiones
+
+- Turnos, servicios y empleados por servicio.
+- Notificaciones push al celular.
+- Varios planes de suscripción.
+- Textos legales revisados por un profesional (los de `/terminos` y `/privacidad` son una base).

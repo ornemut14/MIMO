@@ -1,0 +1,344 @@
+﻿import {
+  mysqlTable,
+  int,
+  varchar,
+  text,
+  boolean,
+  datetime,
+  mysqlEnum,
+  decimal,
+  uniqueIndex,
+  index,
+  primaryKey,
+  json,
+} from "drizzle-orm/mysql-core";
+import { relations, sql } from "drizzle-orm";
+
+const now = () => sql`CURRENT_TIMESTAMP`;
+
+// ---------------------------------------------------------------------------
+// Usuarios y sesiones
+// ---------------------------------------------------------------------------
+
+/** Toda persona tiene una cuenta y una billetera. Si ademÃ¡s es miembro de un
+ * negocio, accede tambiÃ©n al panel de ese negocio. */
+export const users = mysqlTable("users", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 120 }).notNull(),
+  email: varchar("email", { length: 190 }).notNull().unique(),
+  phone: varchar("phone", { length: 40 }),
+  passwordHash: varchar("password_hash", { length: 100 }).notNull(),
+  /** CÃ³digo fijo y Ãºnico del QR personal. No contiene datos personales. */
+  qrCode: varchar("qr_code", { length: 16 }).notNull().unique(),
+  isSuperadmin: boolean("is_superadmin").notNull().default(false),
+  emailVerifiedAt: datetime("email_verified_at"),
+  createdAt: datetime("created_at").notNull().default(now()),
+});
+
+export const sessions = mysqlTable(
+  "sessions",
+  {
+    /** SHA-256 del token que viaja en la cookie. */
+    id: varchar("id", { length: 64 }).primaryKey(),
+    userId: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: datetime("expires_at").notNull(),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const authTokens = mysqlTable(
+  "auth_tokens",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: mysqlEnum("type", ["verify_email", "reset_password"]).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    expiresAt: datetime("expires_at").notNull(),
+    usedAt: datetime("used_at"),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [index("auth_tokens_user_idx").on(t.userId)],
+);
+
+// ---------------------------------------------------------------------------
+// Negocios
+// ---------------------------------------------------------------------------
+
+export const categories = mysqlTable("categories", {
+  id: int("id").autoincrement().primaryKey(),
+  slug: varchar("slug", { length: 60 }).notNull().unique(),
+  name: varchar("name", { length: 80 }).notNull(),
+  sort: int("sort").notNull().default(0),
+});
+
+export const businesses = mysqlTable("businesses", {
+  id: int("id").autoincrement().primaryKey(),
+  slug: varchar("slug", { length: 80 }).notNull().unique(),
+  name: varchar("name", { length: 120 }).notNull(),
+  categoryId: int("category_id").references(() => categories.id),
+  description: text("description"),
+  logoPath: varchar("logo_path", { length: 200 }),
+  primaryColor: varchar("primary_color", { length: 7 }).notNull().default("#7c3aed"),
+  address: varchar("address", { length: 200 }),
+  phone: varchar("phone", { length: 40 }),
+  instagram: varchar("instagram", { length: 80 }),
+  /** Si aparece en "Explorar negocios" de la billetera. */
+  isPublic: boolean("is_public").notNull().default(true),
+  createdAt: datetime("created_at").notNull().default(now()),
+});
+
+export const businessMembers = mysqlTable(
+  "business_members",
+  {
+    businessId: int("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    userId: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: mysqlEnum("role", ["owner", "staff"]).notNull().default("staff"),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [primaryKey({ columns: [t.businessId, t.userId] }), index("bm_user_idx").on(t.userId)],
+);
+
+/** Clientes asociados a cada negocio (se crea al sumarse a un programa o al
+ * recibir el primer sello). */
+export const businessCustomers = mysqlTable(
+  "business_customers",
+  {
+    businessId: int("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    userId: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    notes: text("notes"),
+    joinedAt: datetime("joined_at").notNull().default(now()),
+    lastVisitAt: datetime("last_visit_at"),
+  },
+  (t) => [primaryKey({ columns: [t.businessId, t.userId] }), index("bc_user_idx").on(t.userId)],
+);
+
+// ---------------------------------------------------------------------------
+// SuscripciÃ³n (una sola, la paga cada negocio)
+// ---------------------------------------------------------------------------
+
+export const subscriptions = mysqlTable("subscriptions", {
+  id: int("id").autoincrement().primaryKey(),
+  businessId: int("business_id")
+    .notNull()
+    .unique()
+    .references(() => businesses.id, { onDelete: "cascade" }),
+  status: mysqlEnum("status", ["trialing", "active", "past_due", "suspended", "canceled"])
+    .notNull()
+    .default("trialing"),
+  trialEndsAt: datetime("trial_ends_at"),
+  currentPeriodEnd: datetime("current_period_end"),
+  /** Referencia de la suscripciÃ³n en Mercado Pago (preapproval), cuando exista. */
+  providerRef: varchar("provider_ref", { length: 120 }),
+  updatedAt: datetime("updated_at").notNull().default(now()),
+});
+
+export const payments = mysqlTable("payments", {
+  id: int("id").autoincrement().primaryKey(),
+  businessId: int("business_id")
+    .notNull()
+    .references(() => businesses.id, { onDelete: "cascade" }),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+  status: mysqlEnum("status", ["approved", "pending", "rejected", "refunded"]).notNull(),
+  provider: varchar("provider", { length: 30 }).notNull(),
+  /** Id del pago en el proveedor: evita procesar dos veces el mismo aviso. */
+  providerRef: varchar("provider_ref", { length: 120 }).unique(),
+  periodEnd: datetime("period_end"),
+  note: varchar("note", { length: 200 }),
+  createdAt: datetime("created_at").notNull().default(now()),
+});
+
+export const settings = mysqlTable("settings", {
+  key: varchar("key", { length: 60 }).primaryKey(),
+  value: varchar("value", { length: 500 }).notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// FidelizaciÃ³n
+// ---------------------------------------------------------------------------
+
+export const STAMP_ICONS = ["star", "heart", "scissors", "nail", "sparkle", "crown", "coffee", "check"] as const;
+export const REWARD_TYPES = [
+  "percent",
+  "fixed",
+  "free_service",
+  "gift",
+  "extra_service",
+  "custom",
+] as const;
+
+export const programs = mysqlTable(
+  "loyalty_programs",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    businessId: int("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    description: varchar("description", { length: 300 }),
+    totalStamps: int("total_stamps").notNull(),
+    stampIcon: mysqlEnum("stamp_icon", STAMP_ICONS).notNull().default("star"),
+    bgColor: varchar("bg_color", { length: 7 }).notNull().default("#1f1147"),
+    fgColor: varchar("fg_color", { length: 7 }).notNull().default("#ffffff"),
+    accentColor: varchar("accent_color", { length: 7 }).notNull().default("#f5b942"),
+    terms: text("terms"),
+    /** DÃ­as de validez de cada tarjeta desde que se crea. Null = no vence. */
+    cardValidityDays: int("card_validity_days"),
+    status: mysqlEnum("status", ["active", "paused", "ended"]).notNull().default("active"),
+    /** Si los clientes pueden sumarse solos desde la pÃ¡gina del negocio. */
+    isPublic: boolean("is_public").notNull().default(true),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [index("programs_business_idx").on(t.businessId)],
+);
+
+/** Hitos de premio de un programa: "al llegar a N sellos, X". */
+export const programRewards = mysqlTable(
+  "program_rewards",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    programId: int("program_id")
+      .notNull()
+      .references(() => programs.id, { onDelete: "cascade" }),
+    stampsRequired: int("stamps_required").notNull(),
+    type: mysqlEnum("type", REWARD_TYPES).notNull(),
+    title: varchar("title", { length: 120 }).notNull(),
+    /** Porcentaje o importe, segÃºn el tipo. */
+    value: decimal("value", { precision: 12, scale: 2 }),
+    /** Los hitos se archivan en vez de borrarse, para no romper el historial. */
+    archived: boolean("archived").notNull().default(false),
+  },
+  (t) => [index("rewards_program_idx").on(t.programId)],
+);
+
+/** Tarjeta de un cliente en un programa. Cada ciclo completo es una tarjeta. */
+export const cards = mysqlTable(
+  "loyalty_cards",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    programId: int("program_id")
+      .notNull()
+      .references(() => programs.id, { onDelete: "cascade" }),
+    businessId: int("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    userId: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cycle: int("cycle").notNull().default(1),
+    stamps: int("stamps").notNull().default(0),
+    /** Copia de la cantidad de sellos del programa al crear la tarjeta. */
+    totalStamps: int("total_stamps").notNull(),
+    status: mysqlEnum("status", ["active", "completed", "expired"]).notNull().default("active"),
+    /** "programId:userId" mientras estÃ¡ activa, null si no: garantiza una sola
+     * tarjeta activa por cliente y programa (Ã­ndice Ãºnico). */
+    activeKey: varchar("active_key", { length: 40 }),
+    previousCardId: int("previous_card_id"),
+    startedAt: datetime("started_at").notNull().default(now()),
+    completedAt: datetime("completed_at"),
+    expiresAt: datetime("expires_at"),
+  },
+  (t) => [
+    uniqueIndex("cards_active_key_uq").on(t.activeKey),
+    index("cards_user_idx").on(t.userId),
+    index("cards_business_idx").on(t.businessId),
+  ],
+);
+
+/** Premio ganado en una tarjeta concreta (desbloqueado â†’ entregado). */
+export const cardRewards = mysqlTable(
+  "card_rewards",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    cardId: int("card_id")
+      .notNull()
+      .references(() => cards.id, { onDelete: "cascade" }),
+    rewardId: int("reward_id")
+      .notNull()
+      .references(() => programRewards.id),
+    businessId: int("business_id").notNull(),
+    userId: int("user_id").notNull(),
+    /** Copia del premio al desbloquearlo, por si el negocio lo edita despuÃ©s. */
+    title: varchar("title", { length: 120 }).notNull(),
+    stampsRequired: int("stamps_required").notNull(),
+    status: mysqlEnum("status", ["unlocked", "redeemed"]).notNull().default("unlocked"),
+    unlockedAt: datetime("unlocked_at").notNull().default(now()),
+    redeemedAt: datetime("redeemed_at"),
+    redeemedBy: int("redeemed_by"),
+  },
+  (t) => [
+    uniqueIndex("card_rewards_uq").on(t.cardId, t.rewardId),
+    index("card_rewards_user_idx").on(t.userId),
+    index("card_rewards_business_idx").on(t.businessId, t.status),
+  ],
+);
+
+/** Historial auditable: cada carga de sellos, ajuste y canje. */
+export const cardEvents = mysqlTable(
+  "card_events",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    cardId: int("card_id")
+      .notNull()
+      .references(() => cards.id, { onDelete: "cascade" }),
+    businessId: int("business_id").notNull(),
+    userId: int("user_id").notNull(),
+    /** QuiÃ©n hizo la operaciÃ³n (empleado o dueÃ±o). */
+    actorId: int("actor_id").notNull(),
+    kind: mysqlEnum("kind", ["stamps", "adjust", "redeem", "completed", "renewed", "joined"]).notNull(),
+    quantity: int("quantity").notNull().default(0),
+    note: varchar("note", { length: 200 }),
+    /** Evita cargar dos veces lo mismo si se toca "Guardar" dos veces. */
+    requestId: varchar("request_id", { length: 64 }).unique(),
+    meta: json("meta"),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [
+    index("events_card_idx").on(t.cardId),
+    index("events_business_idx").on(t.businessId, t.createdAt),
+    index("events_user_idx").on(t.userId),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Relaciones (para db.query)
+// ---------------------------------------------------------------------------
+
+export const businessesRelations = relations(businesses, ({ one, many }) => ({
+  category: one(categories, { fields: [businesses.categoryId], references: [categories.id] }),
+  programs: many(programs),
+  subscription: one(subscriptions, { fields: [businesses.id], references: [subscriptions.businessId] }),
+}));
+
+export const programsRelations = relations(programs, ({ one, many }) => ({
+  business: one(businesses, { fields: [programs.businessId], references: [businesses.id] }),
+  rewards: many(programRewards),
+  cards: many(cards),
+}));
+
+export const programRewardsRelations = relations(programRewards, ({ one }) => ({
+  program: one(programs, { fields: [programRewards.programId], references: [programs.id] }),
+}));
+
+export const cardsRelations = relations(cards, ({ one, many }) => ({
+  program: one(programs, { fields: [cards.programId], references: [programs.id] }),
+  business: one(businesses, { fields: [cards.businessId], references: [businesses.id] }),
+  user: one(users, { fields: [cards.userId], references: [users.id] }),
+  rewards: many(cardRewards),
+}));
+
+export const cardRewardsRelations = relations(cardRewards, ({ one }) => ({
+  card: one(cards, { fields: [cardRewards.cardId], references: [cards.id] }),
+}));

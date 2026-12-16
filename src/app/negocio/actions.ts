@@ -1,0 +1,287 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
+import { and, eq, inArray, or } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import {
+  businessCustomers,
+  businessMembers,
+  businesses,
+  programRewards,
+  programs,
+  REWARD_TYPES,
+  STAMP_ICONS,
+  users,
+} from "@/db/schema";
+import { requireBusiness } from "@/lib/auth";
+import { fail, formToObject, zodErrors, type FormState } from "@/lib/form-state";
+import { addStamps, LoyaltyError, redeemReward, type AddStampsResult } from "@/lib/loyalty";
+import { validateMilestones } from "@/lib/stamps";
+import { deleteUpload, saveImage, UploadError } from "@/lib/uploads";
+import { normalizeQrCode } from "@/lib/utils";
+
+type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function clientByCode(code: string) {
+  const [u] = await db.select({ id: users.id }).from(users).where(eq(users.qrCode, normalizeQrCode(code))).limit(1);
+  return u ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Sellos y premios
+// ---------------------------------------------------------------------------
+
+export async function addStampsAction(input: {
+  code: string;
+  programId: number;
+  quantity: number;
+  requestId: string;
+  note?: string;
+}): Promise<Result<AddStampsResult>> {
+  const { user, business } = await requireBusiness({ needsActive: true });
+  const parsed = z
+    .object({
+      code: z.string().min(4).max(40),
+      programId: z.number().int().positive(),
+      quantity: z.number().int().min(1, "Elegí al menos 1 sello.").max(100, "Máximo 100 sellos por vez."),
+      requestId: z.string().min(8).max(64),
+      note: z.string().max(200).optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
+  const client = await clientByCode(parsed.data.code);
+  if (!client) return { ok: false, error: "No encontramos al cliente." };
+  try {
+    const data = await addStamps({
+      businessId: business.id,
+      programId: parsed.data.programId,
+      clientUserId: client.id,
+      actorId: user.id,
+      quantity: parsed.data.quantity,
+      requestId: parsed.data.requestId,
+      note: parsed.data.note,
+    });
+    refresh();
+    return { ok: true, data };
+  } catch (e) {
+    if (e instanceof LoyaltyError) return { ok: false, error: e.message };
+    console.error(e);
+    return { ok: false, error: "No se pudieron guardar los sellos. Probá de nuevo." };
+  }
+}
+
+export async function redeemRewardAction(cardRewardId: number): Promise<Result<null>> {
+  const { user, business } = await requireBusiness({ needsActive: true });
+  try {
+    await redeemReward({ businessId: business.id, cardRewardId, actorId: user.id });
+    refresh();
+    return { ok: true, data: null };
+  } catch (e) {
+    if (e instanceof LoyaltyError) return { ok: false, error: e.message };
+    console.error(e);
+    return { ok: false, error: "No se pudo registrar la entrega." };
+  }
+}
+
+/** Buscar cliente por código, email o celular (si no se puede escanear). */
+export async function findClientAction(_: FormState, data: FormData): Promise<FormState> {
+  const { business } = await requireBusiness({ needsActive: true });
+  const q = String(data.get("q") ?? "").trim();
+  if (q.length < 3) return fail("Escribí el código, el email o el celular del cliente.");
+  const code = normalizeQrCode(q);
+  const digits = q.replace(/\D/g, "");
+  const [byCode] = await db.select({ qrCode: users.qrCode }).from(users).where(eq(users.qrCode, code)).limit(1);
+  if (byCode) redirect(`/negocio/clientes/${byCode.qrCode}`);
+
+  // Por email o celular, solo entre clientes de este negocio (no se expone a toda la base).
+  const found = await db
+    .select({ qrCode: users.qrCode })
+    .from(users)
+    .innerJoin(businessCustomers, and(eq(businessCustomers.userId, users.id), eq(businessCustomers.businessId, business.id)))
+    .where(or(eq(users.email, q.toLowerCase()), digits.length >= 6 ? eq(users.phone, q) : undefined))
+    .limit(2);
+  if (found.length === 1) redirect(`/negocio/clientes/${found[0].qrCode}`);
+  return fail("No encontramos a ese cliente. Si es nuevo, pedile que te muestre su QR desde la app.");
+}
+
+// ---------------------------------------------------------------------------
+// Programas de fidelización
+// ---------------------------------------------------------------------------
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color inválido.");
+const programSchema = z.object({
+  id: z.number().int().positive().optional(),
+  name: z.string().trim().min(2, "Poné un nombre a la tarjeta.").max(120),
+  description: z.string().trim().max(300).optional().default(""),
+  totalStamps: z.number().int().min(1, "Mínimo 1 sello.").max(50, "Máximo 50 sellos."),
+  stampIcon: z.enum(STAMP_ICONS),
+  bgColor: hex,
+  fgColor: hex,
+  accentColor: hex,
+  terms: z.string().trim().max(2000).optional().default(""),
+  cardValidityDays: z.number().int().min(1).max(3650).nullable(),
+  isPublic: z.boolean(),
+  rewards: z
+    .array(
+      z.object({
+        id: z.number().int().positive().optional(),
+        stampsRequired: z.number().int(),
+        type: z.enum(REWARD_TYPES),
+        title: z.string().trim().min(2, "Describí el premio.").max(120),
+        value: z.number().min(0).max(100_000_000).nullable(),
+      }),
+    )
+    .max(20),
+});
+export type ProgramInput = z.input<typeof programSchema>;
+
+export async function saveProgramAction(input: ProgramInput): Promise<Result<{ id: number }>> {
+  const { business } = await requireBusiness({ needsActive: true });
+  const parsed = programSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisá los datos." };
+  const p = parsed.data;
+  const err = validateMilestones(p.totalStamps, p.rewards.map((r) => r.stampsRequired));
+  if (err) return { ok: false, error: err };
+  for (const r of p.rewards) if (r.type === "percent" && r.value !== null && r.value > 100) return { ok: false, error: "Un descuento no puede superar el 100%." };
+
+  const values = {
+    name: p.name,
+    description: p.description || null,
+    totalStamps: p.totalStamps,
+    stampIcon: p.stampIcon,
+    bgColor: p.bgColor,
+    fgColor: p.fgColor,
+    accentColor: p.accentColor,
+    terms: p.terms || null,
+    cardValidityDays: p.cardValidityDays,
+    isPublic: p.isPublic,
+  };
+
+  const id = await db.transaction(async (tx) => {
+    let programId: number;
+    if (p.id) {
+      const [own] = await tx
+        .select({ id: programs.id })
+        .from(programs)
+        .where(and(eq(programs.id, p.id), eq(programs.businessId, business.id)));
+      if (!own) throw new LoyaltyError("El programa no existe.");
+      await tx.update(programs).set(values).where(eq(programs.id, p.id));
+      programId = p.id;
+    } else {
+      const [res] = await tx.insert(programs).values({ ...values, businessId: business.id });
+      programId = res.insertId;
+    }
+
+    // Premios: se actualizan los que siguen, se agregan los nuevos y se archivan los quitados
+    // (no se borran, porque pueden estar en premios ya ganados).
+    const current = await tx.select().from(programRewards).where(eq(programRewards.programId, programId));
+    const keep = new Set<number>();
+    for (const r of p.rewards) {
+      const v = { stampsRequired: r.stampsRequired, type: r.type, title: r.title, value: r.value === null ? null : String(r.value), archived: false };
+      const existing = r.id ? current.find((c) => c.id === r.id) : undefined;
+      if (existing) {
+        keep.add(existing.id);
+        await tx.update(programRewards).set(v).where(eq(programRewards.id, existing.id));
+      } else {
+        await tx.insert(programRewards).values({ ...v, programId });
+      }
+    }
+    const remove = current.filter((c) => !keep.has(c.id) && !c.archived).map((c) => c.id);
+    if (remove.length) await tx.update(programRewards).set({ archived: true }).where(inArray(programRewards.id, remove));
+    return programId;
+  }).catch((e) => {
+    if (e instanceof LoyaltyError) return e;
+    throw e;
+  });
+  if (id instanceof LoyaltyError) return { ok: false, error: id.message };
+  refresh();
+  return { ok: true, data: { id } };
+}
+
+export async function setProgramStatusAction(programId: number, status: "active" | "paused" | "ended") {
+  const { business } = await requireBusiness({ needsActive: true });
+  await db
+    .update(programs)
+    .set({ status })
+    .where(and(eq(programs.id, programId), eq(programs.businessId, business.id)));
+  refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Datos del negocio
+// ---------------------------------------------------------------------------
+
+export async function updateBusinessAction(_: FormState, data: FormData): Promise<FormState> {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner") return fail("Solo el dueño puede cambiar los datos del negocio.");
+  const parsed = z
+    .object({
+      name: z.string().trim().min(2, "Escribí el nombre.").max(120),
+      categoryId: z.coerce.number().int().positive("Elegí un rubro."),
+      description: z.string().trim().max(1000).optional(),
+      address: z.string().trim().max(200).optional(),
+      phone: z.string().trim().max(40).optional(),
+      instagram: z.string().trim().max(80).optional(),
+      primaryColor: hex,
+      isPublic: z.string().optional(),
+    })
+    .safeParse(formToObject(data));
+  if (!parsed.success) return zodErrors(parsed.error);
+
+  let logoPath = business.logoPath;
+  const logo = data.get("logo");
+  try {
+    if (logo instanceof File && logo.size > 0) logoPath = await saveImage(logo, "logos", String(business.id));
+  } catch (e) {
+    if (e instanceof UploadError) return fail(e.message, { logo: [e.message] });
+    throw e;
+  }
+  if (data.get("removeLogo") === "1") logoPath = null;
+
+  const d = parsed.data;
+  await db
+    .update(businesses)
+    .set({
+      name: d.name,
+      categoryId: d.categoryId,
+      description: d.description || null,
+      address: d.address || null,
+      phone: d.phone || null,
+      instagram: d.instagram?.replace(/^@/, "") || null,
+      primaryColor: d.primaryColor,
+      isPublic: d.isPublic === "on",
+      logoPath,
+    })
+    .where(eq(businesses.id, business.id));
+  if (logoPath !== business.logoPath) await deleteUpload(business.logoPath);
+  refresh();
+  return { ok: true, message: "Cambios guardados." };
+}
+
+// ---------------------------------------------------------------------------
+// Equipo
+// ---------------------------------------------------------------------------
+
+export async function addStaffAction(_: FormState, data: FormData): Promise<FormState> {
+  const { business } = await requireBusiness({ ownerOnly: true });
+  const email = String(data.get("email") ?? "").trim().toLowerCase();
+  if (!z.email().safeParse(email).success) return fail("Escribí un email válido.", { email: ["Escribí un email válido."] });
+  const [u] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  if (!u) return fail("Esa persona tiene que crear su cuenta primero (gratis, como cliente). Después la sumás acá.");
+  const [other] = await db.select().from(businessMembers).where(eq(businessMembers.userId, u.id)).limit(1);
+  if (other) return fail(other.businessId === business.id ? "Ya es parte de tu equipo." : "Esa cuenta ya pertenece a otro negocio.");
+  await db.insert(businessMembers).values({ businessId: business.id, userId: u.id, role: "staff" });
+  refresh();
+  return { ok: true, message: "Listo: ya puede escanear y cargar sellos." };
+}
+
+export async function removeStaffAction(userId: number) {
+  const { business, user } = await requireBusiness({ ownerOnly: true });
+  if (userId === user.id) return;
+  await db
+    .delete(businessMembers)
+    .where(and(eq(businessMembers.businessId, business.id), eq(businessMembers.userId, userId), eq(businessMembers.role, "staff")));
+  refresh();
+}
