@@ -49,7 +49,7 @@ async function getSub(businessId: number) {
  * Si todavía tiene días de prueba (o un mes pagado), el primer cobro es cuando terminan:
  * cargar la tarjeta antes no le hace perder nada.
  */
-export async function createCheckout(businessId: number, payerEmail: string, amount: number) {
+export async function createCheckout(businessId: number, payerEmail: string, amount: number, planName: string) {
   const sub = await getSub(businessId);
   if (!sub) throw new Error("Sin suscripción");
 
@@ -65,7 +65,7 @@ export async function createCheckout(businessId: number, payerEmail: string, amo
   const p = await mp<Preapproval>("/preapproval", {
     method: "POST",
     body: JSON.stringify({
-      reason: `${APP_NAME} · suscripción mensual`,
+      reason: `${APP_NAME} · plan ${planName}`,
       external_reference: String(businessId),
       payer_email: payerEmail,
       auto_recurring: {
@@ -81,6 +81,17 @@ export async function createCheckout(businessId: number, payerEmail: string, amo
   });
   await db.update(subscriptions).set({ providerRef: p.id, updatedAt: new Date() }).where(eq(subscriptions.id, sub.id));
   return p.init_point;
+}
+
+/**
+ * Cambia el monto del débito automático (al pasar de plan). Mercado Pago cobra el nuevo
+ * monto desde el próximo mes, sin que el negocio tenga que volver a cargar la tarjeta.
+ */
+export async function changeAmount(preapprovalId: string, amount: number, planName: string) {
+  await mp<Preapproval>(`/preapproval/${preapprovalId}`, {
+    method: "PUT",
+    body: JSON.stringify({ reason: `${APP_NAME} · plan ${planName}`, auto_recurring: { transaction_amount: amount, currency_id: "ARS" } }),
+  });
 }
 
 /**

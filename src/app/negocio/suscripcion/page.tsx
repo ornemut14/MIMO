@@ -2,32 +2,42 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { desc, eq } from "drizzle-orm";
-import { CheckCircle2, CreditCard, ShieldCheck } from "lucide-react";
+import { CheckCircle2, CreditCard, Crown, ShieldCheck } from "lucide-react";
 import { db } from "@/db";
-import { payments } from "@/db/schema";
+import { payments, subscriptions } from "@/db/schema";
 import { requireBusiness } from "@/lib/auth";
-import { cancelSubscription, createCheckout, mercadoPagoEnabled } from "@/lib/mercadopago";
+import { cancelSubscription, changeAmount, createCheckout, mercadoPagoEnabled } from "@/lib/mercadopago";
+import { PLANS, PLAN_IDS, isPlan, type PlanId } from "@/lib/plans";
 import { getSettings } from "@/lib/settings";
-import { firstChargeDate } from "@/lib/subscription";
-import { fmtDate, fmtMoney } from "@/lib/utils";
+import { firstChargeDate, showsAsFeatured } from "@/lib/subscription";
+import { cn, fmtDate, fmtMoney } from "@/lib/utils";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { CancelSubscription } from "@/components/cancel-subscription";
 
-export const metadata: Metadata = { title: "Suscripción" };
-
-/** Lo que paga este negocio: su precio fijo (ej. de lanzamiento) o, si no tiene, el vigente. */
-async function monthlyAmount(subAmount: string | null | undefined) {
-  if (subAmount) return Number(subAmount);
-  return (await getSettings()).price;
-}
+export const metadata: Metadata = { title: "Plan y cobro" };
 
 async function payAction() {
   "use server";
   const { business, user, role, subscription } = await requireBusiness();
   if (role !== "owner" || !subscription) return;
-  const url = await createCheckout(business.id, user.email, await monthlyAmount(subscription.amount));
+  const amount = subscription.amount ? Number(subscription.amount) : (await getSettings()).prices[subscription.plan];
+  const url = await createCheckout(business.id, user.email, amount, PLANS[subscription.plan].name);
   redirect(url);
+}
+
+async function choosePlanAction(data: FormData) {
+  "use server";
+  const { role, subscription } = await requireBusiness();
+  const plan = data.get("plan");
+  if (role !== "owner" || !subscription || !isPlan(plan) || plan === subscription.plan) return;
+  const amount = (await getSettings()).prices[plan];
+  // Con débito automático activo, se actualiza el monto en Mercado Pago: rige desde el próximo cobro.
+  if (subscription.status === "active" && subscription.providerRef && mercadoPagoEnabled()) {
+    await changeAmount(subscription.providerRef, amount, PLANS[plan].name);
+  }
+  await db.update(subscriptions).set({ plan, amount: String(amount), updatedAt: new Date() }).where(eq(subscriptions.id, subscription.id));
+  refresh();
 }
 
 async function cancelAction() {
@@ -41,98 +51,139 @@ async function cancelAction() {
 export default async function SubscriptionPage({ searchParams }: PageProps<"/negocio/suscripcion">) {
   const { business, subscription, access, role } = await requireBusiness();
   const { mp } = await searchParams;
-  const [settings, history] = await Promise.all([
+  const [{ prices }, history] = await Promise.all([
     getSettings(),
     db.select().from(payments).where(eq(payments.businessId, business.id)).orderBy(desc(payments.createdAt)).limit(24),
   ]);
-  const amount = subscription?.amount ? Number(subscription.amount) : settings.price;
-  const belowRegular = amount < settings.regularPrice;
+  const current: PlanId = subscription?.plan ?? "basic";
+  const amount = subscription?.amount ? Number(subscription.amount) : prices[current];
+  const owner = role === "owner";
   const mpOn = mercadoPagoEnabled();
   const autoDebit = subscription?.status === "active" && !!subscription.providerRef;
   const nextCharge = subscription ? firstChargeDate(subscription) : null;
+  const featuredNow = showsAsFeatured(subscription ?? null);
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <PageHeader title="Suscripción" />
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title="Plan y cobro" subtitle="Elegí cómo querés aparecer en la app. Podés cambiar de plan cuando quieras." />
       {mp === "volver" && (
         <Notice tone="ok">¡Listo! Apenas Mercado Pago lo confirme (suele tardar unos segundos), tu débito automático queda activo.</Notice>
       )}
 
-      <Card className="overflow-hidden p-0">
-        <div className="bg-gradient-to-br from-brand-800 to-brand-900 p-6 text-cream">
-          <p className="text-sm text-cream/70">{belowRegular ? "Precio de lanzamiento" : "Plan único"}</p>
-          <p className="mt-1 font-display text-5xl">
-            {fmtMoney(amount)}
-            <span className="font-sans text-base text-cream/70"> / mes</span>
-          </p>
-          {belowRegular && (
-            <p className="mt-1 text-sm text-cream/70">
-              <s>{fmtMoney(settings.regularPrice)}</s> · lo mantenés mientras sigas suscripto
-            </p>
-          )}
-          <ul className="mt-4 grid gap-1.5 text-sm text-cream/85 sm:grid-cols-2">
-            {["Tarjetas de sellos ilimitadas", "Clientes ilimitados", "Escáner QR y equipo", "Tu logo y tus colores"].map((t) => (
-              <li key={t} className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-gold" /> {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="space-y-3 p-6">
-          <div className="flex items-center justify-between">
-            <span className="text-stone-600">Estado</span>
-            <Badge tone={access.tone}>{autoDebit ? "Débito automático activo" : access.label}</Badge>
-          </div>
-          {subscription?.status === "trialing" && (
-            <div className="flex items-center justify-between">
-              <span className="text-stone-600">La prueba gratis termina</span>
-              <span className="font-medium">{fmtDate(subscription.trialEndsAt)}</span>
-            </div>
-          )}
-          {subscription?.currentPeriodEnd && subscription.status !== "trialing" && (
-            <div className="flex items-center justify-between">
-              <span className="text-stone-600">{autoDebit ? "Próximo cobro" : "Podés usarlo hasta"}</span>
-              <span className="font-medium">{fmtDate(subscription.currentPeriodEnd)}</span>
-            </div>
-          )}
-
-          {role !== "owner" ? (
-            <p className="pt-2 text-sm text-stone-500">Solo el dueño del negocio puede gestionar la suscripción.</p>
-          ) : autoDebit ? (
-            <div className="space-y-4 pt-2">
-              <p className="flex gap-2.5 text-sm text-stone-600">
-                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-600" />
-                Mercado Pago cobra {fmtMoney(amount)} automáticamente cada mes con la tarjeta que cargaste. Si cancelás o desvinculás la tarjeta desde Mercado
-                Pago, no se cobra más.
-              </p>
-              <CancelSubscription action={cancelAction} until={fmtDate(subscription!.currentPeriodEnd)} />
-            </div>
-          ) : mpOn ? (
-            <form action={payAction} className="space-y-3 pt-2">
-              {subscription?.status === "past_due" && (
-                <Notice tone="bad">No pudimos cobrar con tu tarjeta. Volvé a cargarla (podés usar otra) para no cortar el servicio.</Notice>
+      {/* Planes */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {PLAN_IDS.map((id) => {
+          const plan = PLANS[id];
+          const mine = id === current;
+          const featured = id === "featured";
+          return (
+            <div
+              key={id}
+              className={cn(
+                "relative flex flex-col rounded-3xl p-6 ring-1",
+                featured ? "grain overflow-hidden bg-gradient-to-br from-brand-800 to-brand-900 text-cream ring-brand-900" : "bg-white ring-stone-200",
+                mine && "ring-2 ring-brand-500",
               )}
-              <SubmitButton size="lg" className="w-full" pendingText="Abriendo Mercado Pago…">
-                <CreditCard className="size-5" /> {subscription?.status === "canceled" ? "Reactivar débito automático" : "Cargar tarjeta y activar"}
-              </SubmitButton>
-              <p className="text-center text-xs leading-relaxed text-stone-500">
-                Pagás de forma segura con Mercado Pago y se cobra solo cada mes, como Netflix.
-                <br />
-                {nextCharge ? (
-                  <>
-                    <b className="text-stone-700">Hoy no se cobra nada:</b> el primer cobro es el {fmtDate(nextCharge)}.
-                  </>
-                ) : (
-                  <>El primer cobro se hace al activarlo.</>
-                )}{" "}
-                Cancelás cuando quieras.
+            >
+              <div className="flex items-center justify-between">
+                <p className={cn("flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.15em]", featured ? "text-gold" : "text-brand-700")}>
+                  {featured && <Crown className="size-4" />} {plan.name}
+                </p>
+                {mine && <Badge tone={featured ? "muted" : "info"}>Tu plan</Badge>}
+              </div>
+              <p className="mt-3 font-display text-5xl">
+                {fmtMoney(mine ? amount : prices[id])}
+                <span className={cn("font-sans text-base", featured ? "text-cream/60" : "text-stone-500")}> / mes</span>
               </p>
-            </form>
-          ) : (
-            <Notice tone="info">El pago online todavía no está habilitado. Escribinos para activar tu suscripción.</Notice>
-          )}
+              <p className={cn("mt-1 text-sm", featured ? "text-cream/70" : "text-stone-500")}>{plan.tagline}</p>
+              <ul className="mt-5 flex-1 space-y-2 text-sm">
+                {plan.features.map((f) => (
+                  <li key={f} className="flex items-start gap-2">
+                    <CheckCircle2 className={cn("mt-0.5 size-4 shrink-0", featured ? "text-gold" : "text-brand-600")} /> {f}
+                  </li>
+                ))}
+              </ul>
+              {owner && !mine && (
+                <form action={choosePlanAction} className="mt-6">
+                  <input type="hidden" name="plan" value={id} />
+                  <SubmitButton
+                    className={cn("w-full", featured && "bg-gold text-brand-900 hover:bg-brand-200")}
+                    variant={featured ? "primary" : "secondary"}
+                    pendingText="Cambiando…"
+                  >
+                    {featured ? "Quiero ser Destacado" : "Pasar al plan Común"}
+                  </SubmitButton>
+                  {autoDebit && <p className={cn("mt-2 text-center text-xs", featured ? "text-cream/60" : "text-stone-500")}>El nuevo precio rige desde el próximo cobro.</p>}
+                </form>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {current === "featured" && (
+        <Notice tone={featuredNow ? "ok" : "info"}>
+          {featuredNow
+            ? "Tu negocio aparece en «Destacados de la semana», arriba de todo en Explorar."
+            : "Vas a aparecer en «Destacados de la semana» apenas actives el débito automático."}
+        </Notice>
+      )}
+
+      {/* Estado y cobro */}
+      <Card className="space-y-3 p-6">
+        <div className="flex items-center justify-between">
+          <span className="text-stone-600">Estado</span>
+          <Badge tone={access.tone}>{autoDebit ? "Débito automático activo" : access.label}</Badge>
         </div>
+        {subscription?.status === "trialing" && (
+          <div className="flex items-center justify-between">
+            <span className="text-stone-600">La prueba gratis termina</span>
+            <span className="font-medium">{fmtDate(subscription.trialEndsAt)}</span>
+          </div>
+        )}
+        {subscription?.currentPeriodEnd && subscription.status !== "trialing" && (
+          <div className="flex items-center justify-between">
+            <span className="text-stone-600">{autoDebit ? "Próximo cobro" : "Podés usarlo hasta"}</span>
+            <span className="font-medium">{fmtDate(subscription.currentPeriodEnd)}</span>
+          </div>
+        )}
+
+        {!owner ? (
+          <p className="pt-2 text-sm text-stone-500">Solo el dueño del negocio puede gestionar el plan y el cobro.</p>
+        ) : autoDebit ? (
+          <div className="space-y-4 pt-2">
+            <p className="flex gap-2.5 text-sm text-stone-600">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-600" />
+              Mercado Pago cobra {fmtMoney(amount)} automáticamente cada mes con la tarjeta que cargaste. Si cancelás o desvinculás la tarjeta desde Mercado Pago, no
+              se cobra más.
+            </p>
+            <CancelSubscription action={cancelAction} until={fmtDate(subscription!.currentPeriodEnd)} />
+          </div>
+        ) : mpOn ? (
+          <form action={payAction} className="space-y-3 pt-2">
+            {subscription?.status === "past_due" && (
+              <Notice tone="bad">No pudimos cobrar con tu tarjeta. Volvé a cargarla (podés usar otra) para no cortar el servicio.</Notice>
+            )}
+            <SubmitButton size="lg" className="w-full" pendingText="Abriendo Mercado Pago…">
+              <CreditCard className="size-5" /> {subscription?.status === "canceled" ? "Reactivar débito automático" : "Cargar tarjeta y activar"} ·{" "}
+              {PLANS[current].name} {fmtMoney(amount)}
+            </SubmitButton>
+            <p className="text-center text-xs leading-relaxed text-stone-500">
+              Pagás de forma segura con Mercado Pago y se cobra solo cada mes, como Netflix.
+              <br />
+              {nextCharge ? (
+                <>
+                  <b className="text-stone-700">Hoy no se cobra nada:</b> el primer cobro es el {fmtDate(nextCharge)}.
+                </>
+              ) : (
+                <>El primer cobro se hace al activarlo.</>
+              )}{" "}
+              Cancelás cuando quieras.
+            </p>
+          </form>
+        ) : (
+          <Notice tone="info">El pago online todavía no está habilitado. Escribinos para activar tu suscripción.</Notice>
+        )}
       </Card>
 
       {history.length > 0 && (

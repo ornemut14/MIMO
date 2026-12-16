@@ -2,10 +2,10 @@
 
 import { useTransition } from "react";
 import { Loader2 } from "lucide-react";
-import { extendTrialAction, manualPaymentAction, setSubscriptionStatusAction } from "@/app/admin/actions";
+import { extendTrialAction, manualPaymentAction, setPlanAction, setSubscriptionStatusAction } from "@/app/admin/actions";
 import { buttonClass } from "./ui";
 
-export function AdminSubscriptionActions({ businessId, suspended }: { businessId: number; suspended: boolean }) {
+export function AdminSubscriptionActions({ businessId, suspended, plan }: { businessId: number; suspended: boolean; plan: "basic" | "featured" }) {
   const [pending, start] = useTransition();
   const run = (msg: string, fn: () => Promise<void>) => {
     if (confirm(msg)) start(fn);
@@ -25,6 +25,17 @@ export function AdminSubscriptionActions({ businessId, suspended }: { businessId
         className={buttonClass({ variant: "secondary", size: "sm" })}
       >
         +7 días de prueba
+      </button>
+      <button
+        disabled={pending}
+        onClick={() =>
+          plan === "featured"
+            ? run("¿Pasar al plan Común? Deja de aparecer en Destacados.", () => setPlanAction(businessId, "basic"))
+            : run("¿Pasar al plan Destacado? Va a aparecer arriba en Explorar.", () => setPlanAction(businessId, "featured"))
+        }
+        className={buttonClass({ variant: "secondary", size: "sm" })}
+      >
+        {plan === "featured" ? "Pasar a Común" : "Pasar a Destacado"}
       </button>
       {suspended ? (
         <button

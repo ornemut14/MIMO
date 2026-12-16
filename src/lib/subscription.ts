@@ -69,3 +69,13 @@ export function periodEndAfterPayment(currentPeriodEnd: Date | null, paidAt: Dat
   const base = currentPeriodEnd && currentPeriodEnd > paidAt ? currentPeriodEnd : paidAt;
   return addMonth(base);
 }
+
+/**
+ * Si el negocio aparece en "Destacados": plan Destacado con el pago al día
+ * (débito automático activo o un mes pagado vigente). En la prueba sin tarjeta, no.
+ */
+export function showsAsFeatured(sub: (NonNullable<Sub> & { plan: "basic" | "featured" }) | null, now = new Date()) {
+  if (!sub || sub.plan !== "featured") return false;
+  if (sub.status !== "active" && sub.status !== "canceled") return false;
+  return subscriptionAccess(sub, now).active;
+}

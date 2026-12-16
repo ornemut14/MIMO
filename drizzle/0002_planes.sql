@@ -1,0 +1,1 @@
+ALTER TABLE `subscriptions` ADD `plan` enum('basic','featured') DEFAULT 'basic' NOT NULL;

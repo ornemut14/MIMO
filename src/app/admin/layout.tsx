@@ -5,7 +5,7 @@ import type { NavItem } from "@/components/nav";
 const nav: NavItem[] = [
   { href: "/admin", label: "Resumen", icon: "dashboard", exact: true },
   { href: "/admin/negocios", label: "Negocios", icon: "store" },
-  { href: "/admin/ajustes", label: "Precio y prueba", icon: "settings" },
+  { href: "/admin/ajustes", label: "Planes y prueba", icon: "settings" },
 ];
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {

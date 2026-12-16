@@ -142,7 +142,9 @@ export const subscriptions = mysqlTable("subscriptions", {
   currentPeriodEnd: datetime("current_period_end"),
   /** Referencia de la suscripciÃ³n en Mercado Pago (preapproval), cuando exista. */
   providerRef: varchar("provider_ref", { length: 120 }),
-  /** Precio mensual que paga este negocio: queda fijo desde que se registra (ej. precio de lanzamiento). */
+  /** Plan: "basic" (común) o "featured" (destacado, aparece arriba en Explorar). */
+  plan: mysqlEnum("plan", ["basic", "featured"]).notNull().default("basic"),
+  /** Precio mensual que paga este negocio por su plan: queda fijo aunque después cambie el precio general. */
   amount: decimal("amount", { precision: 12, scale: 2 }),
   updatedAt: datetime("updated_at").notNull().default(now()),
 });

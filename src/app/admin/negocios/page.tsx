@@ -59,7 +59,10 @@ export default async function AdminBusinesses({ searchParams }: PageProps<"/admi
                     <Link href={`/admin/negocios/${b.id}`} className="font-semibold hover:text-brand-700">
                       {b.name}
                     </Link>
-                    <span className="block text-xs text-stone-500">{category}</span>
+                    <span className="block text-xs text-stone-500">
+                      {category}
+                      {sub?.plan === "featured" && <span className="ml-1.5 font-semibold text-brand-600">· Destacado</span>}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-stone-600">{owner}</td>
                   <td className="px-4 py-3 text-stone-600">{fmtDate(b.createdAt)}</td>

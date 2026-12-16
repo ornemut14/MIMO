@@ -2,10 +2,17 @@ import "server-only";
 import { and, asc, eq, like, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, categories, programRewards, programs, subscriptions } from "@/db/schema";
+import { weeklyOrder } from "./plans";
 
-/** Negocios visibles en "Explorar": públicos, con suscripción vigente y algún programa activo. */
+/**
+ * Negocios visibles en "Explorar": públicos, con suscripción vigente y algún programa activo.
+ * Separa los del plan Destacado (con el pago al día), que van arriba y rotan de orden cada semana.
+ */
 export async function listPublicBusinesses(opts: { q?: string; category?: string } = {}) {
   const now = new Date();
+  const grace = new Date(now.getTime() - 3 * 86_400_000);
+  const paidUp = sql`((${subscriptions.status} = 'active' and (${subscriptions.currentPeriodEnd} is null or ${subscriptions.currentPeriodEnd} > ${grace}))
+    or (${subscriptions.status} = 'canceled' and ${subscriptions.currentPeriodEnd} > ${now}))`;
   const rows = await db
     .select({
       id: businesses.id,
@@ -15,6 +22,7 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
       primaryColor: businesses.primaryColor,
       address: businesses.address,
       category: categories.name,
+      featured: sql<number>`(${subscriptions.plan} = 'featured' and ${paidUp})`,
       categorySlug: categories.slug,
       programs: sql<number>`(select count(*) from ${programs} p where p.business_id = ${businesses.id} and p.status = 'active' and p.is_public = 1)`,
       firstReward: sql<string | null>`(
@@ -30,15 +38,20 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
         eq(businesses.isPublic, true),
         sql`(
           (${subscriptions.status} = 'trialing' and ${subscriptions.trialEndsAt} > ${now})
-          or (${subscriptions.status} in ('active','past_due') and (${subscriptions.currentPeriodEnd} is null or ${subscriptions.currentPeriodEnd} > ${new Date(now.getTime() - 3 * 86_400_000)}))
+          or (${subscriptions.status} = 'past_due' and ${subscriptions.currentPeriodEnd} > ${grace})
+          or ${paidUp}
         )`,
         opts.q ? like(businesses.name, `%${opts.q.replace(/[%_]/g, "")}%`) : undefined,
         opts.category ? eq(categories.slug, opts.category) : undefined,
       ),
     )
-    .orderBy(asc(businesses.name))
-    .limit(100);
-  return rows.filter((r) => Number(r.programs) > 0);
+    .orderBy(sql`${subscriptions.plan} = 'featured' desc`, asc(businesses.name))
+    .limit(150);
+  const visible = rows.filter((r) => Number(r.programs) > 0).map((r) => ({ ...r, featured: Number(r.featured) === 1 }));
+  return {
+    featured: weeklyOrder(visible.filter((r) => r.featured)),
+    others: visible.filter((r) => !r.featured),
+  };
 }
 
 export async function listCategories() {

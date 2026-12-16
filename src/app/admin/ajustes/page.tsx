@@ -6,25 +6,25 @@ import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { saveSettingsAction } from "../actions";
 
-export const metadata: Metadata = { title: "Precio y prueba" };
+export const metadata: Metadata = { title: "Planes y prueba" };
 
 export default async function AdminSettings() {
   await requireSuperadmin();
-  const { regularPrice, launchPrice, trialDays } = await getSettings();
+  const { prices, trialDays } = await getSettings();
   return (
     <div className="max-w-xl space-y-6">
-      <PageHeader title="Precio y prueba" subtitle="La suscripción única que paga cada negocio." />
+      <PageHeader title="Planes y prueba" subtitle="Lo que paga cada negocio por mes, según su plan." />
       <Card>
         <ActionForm action={saveSettingsAction}>
-          <Field label="Precio mensual normal (ARS)" name="price">
-            <input id="price" name="price" type="number" min={0} step="1" defaultValue={regularPrice} className="input" />
+          <Field label="Plan Común · precio mensual (ARS)" name="basicPrice" hint="Estar en la app con su tarjeta de sellos.">
+            <input id="basicPrice" name="basicPrice" type="number" min={0} step="1" defaultValue={prices.basic} className="input" />
           </Field>
           <Field
-            label="Precio de lanzamiento (ARS)"
-            name="launchPrice"
-            hint="Lo pagan los negocios que se registren mientras esté vigente, y lo mantienen mientras sigan suscriptos. Poné 0 para dejar de usarlo."
+            label="Plan Destacado · precio mensual (ARS)"
+            name="featuredPrice"
+            hint="Aparece arriba de todo, en «Destacados de la semana». Los cambios de precio rigen para quienes elijan el plan de ahora en más; los que ya lo tienen mantienen el suyo."
           >
-            <input id="launchPrice" name="launchPrice" type="number" min={0} step="1" defaultValue={launchPrice} className="input" />
+            <input id="featuredPrice" name="featuredPrice" type="number" min={0} step="1" defaultValue={prices.featured} className="input" />
           </Field>
           <Field label="Días de prueba gratis" name="trialDays" hint="Se aplica a los negocios que se registren de ahora en más.">
             <input id="trialDays" name="trialDays" type="number" min={0} max={365} defaultValue={trialDays} className="input" />

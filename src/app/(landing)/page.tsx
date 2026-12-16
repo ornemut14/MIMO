@@ -4,6 +4,7 @@ import { APP_NAME } from "@/lib/config";
 import { getSettings } from "@/lib/settings";
 import { listCategories } from "@/lib/directory";
 import { fmtMoney } from "@/lib/utils";
+import { PLANS, PLAN_IDS } from "@/lib/plans";
 import { Hero } from "@/components/landing/hero";
 import { ScrollStory } from "@/components/landing/scroll-story";
 import { Cinematic } from "@/components/landing/cinematic";
@@ -13,7 +14,7 @@ import { Reveal, WordsReveal } from "@/components/landing/reveal";
 const FALLBACK_CATS = ["Peluquería", "Uñas", "Estética", "Barbería", "Pestañas", "Cejas", "Spa", "Maquillaje"];
 
 export default async function Landing() {
-  const [{ price, regularPrice, launch, trialDays }, cats] = await Promise.all([getSettings(), listCategories()]);
+  const [{ prices, trialDays }, cats] = await Promise.all([getSettings(), listCategories()]);
   const rubros = cats.length ? cats.map((c) => c.name) : FALLBACK_CATS;
 
   return (
@@ -76,41 +77,65 @@ export default async function Landing() {
         </div>
       </section>
 
-      {/* Precio */}
+      {/* Planes */}
       <section id="precio" className="grain relative isolate overflow-hidden bg-lux-bg2 py-28 sm:py-36">
         <div aria-hidden className="absolute left-1/2 top-1/2 -z-10 size-[640px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-lux-accent/15 blur-[140px]" />
-        <div className="mx-auto max-w-7xl px-5 text-center sm:px-8">
-          <Reveal>
-            <p className="eyebrow">{launch ? "Precio de lanzamiento · Todo incluido" : "Un solo plan · Todo incluido"}</p>
-          </Reveal>
-          <Reveal delay={0.1}>
-            <p className="mt-8 font-display text-[22vw] leading-none sm:text-[10rem]">{fmtMoney(price)}</p>
-            <p className="mt-3 text-[11px] uppercase tracking-[0.35em] text-lux-muted">por mes · por negocio</p>
-            {launch && (
-              <p className="mx-auto mt-6 max-w-md text-lux-muted">
-                <s className="text-lux-muted/70">{fmtMoney(regularPrice)}</s>{" "}
-                <span className="text-lux-text">· Sumate ahora y mantenés este precio mientras sigas suscripto.</span>
-              </p>
-            )}
-          </Reveal>
-          <Reveal delay={0.2}>
-            <ul className="mx-auto mt-14 grid max-w-3xl gap-px overflow-hidden rounded-3xl border border-lux-text/10 bg-lux-text/10 text-left sm:grid-cols-2">
-              {["Tarjetas y premios ilimitados", "Clientas ilimitadas", "Escáner QR y equipo", "Tu logo y tus colores", `${trialDays} días de prueba gratis`, "Débito automático · cancelás cuando quieras"].map(
-                (t) => (
-                  <li key={t} className="flex items-center gap-4 bg-lux-bg2 px-6 py-5">
-                    <span className="text-lux-accent">✦</span> {t}
-                  </li>
-                ),
-              )}
-            </ul>
-          </Reveal>
+        <div className="mx-auto max-w-5xl px-5 sm:px-8">
+          <div className="text-center">
+            <Reveal>
+              <p className="eyebrow">Planes · {trialDays} días gratis para empezar</p>
+            </Reveal>
+            <h2 className="mt-6 font-display text-5xl uppercase leading-[0.95] sm:text-7xl">
+              <WordsReveal text="Elegí cómo" /> <WordsReveal text="brillar." className="italic normal-case text-lux-accent" delay={0.15} />
+            </h2>
+          </div>
+
+          <div className="mt-16 grid gap-5 md:grid-cols-2">
+            {PLAN_IDS.map((id, i) => {
+              const plan = PLANS[id];
+              const featured = id === "featured";
+              return (
+                <Reveal key={id} delay={0.1 + i * 0.12} className="h-full">
+                  <div
+                    className={`relative flex h-full flex-col rounded-[2rem] p-8 sm:p-10 ${
+                      featured
+                        ? "bg-gradient-to-br from-lux-accent/25 via-lux-card to-lux-bg ring-1 ring-lux-accent/60 shadow-[0_30px_100px_-30px_rgba(201,162,126,0.45)]"
+                        : "bg-lux-bg/60 ring-1 ring-lux-text/10"
+                    }`}
+                  >
+                    {featured && (
+                      <span className="absolute -top-3.5 left-8 rounded-full bg-lux-accent px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.25em] text-lux-bg">
+                        ✦ Más visibilidad
+                      </span>
+                    )}
+                    <p className={`text-[11px] font-semibold uppercase tracking-[0.3em] ${featured ? "text-lux-accent" : "text-lux-muted"}`}>Plan {plan.name}</p>
+                    <p className="mt-5 font-display text-7xl leading-none sm:text-8xl">{fmtMoney(prices[id])}</p>
+                    <p className="mt-2 text-[11px] uppercase tracking-[0.3em] text-lux-muted">por mes · por negocio</p>
+                    <p className="mt-6 text-lux-text/85">{plan.tagline}</p>
+                    <ul className="mt-6 flex-1 space-y-3 border-t border-lux-text/10 pt-6">
+                      {plan.features.map((f) => (
+                        <li key={f} className="flex items-start gap-3 text-[15px]">
+                          <span className="text-lux-accent">✦</span> {f}
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      href="/registro/negocio"
+                      className={`mt-10 inline-flex justify-center rounded-full px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.22em] transition ${
+                        featured ? "bg-lux-accent text-lux-bg hover:bg-lux-text" : "border border-lux-text/30 text-lux-text hover:border-lux-text"
+                      }`}
+                    >
+                      Empezar gratis
+                    </Link>
+                  </div>
+                </Reveal>
+              );
+            })}
+          </div>
           <Reveal delay={0.3}>
-            <Link
-              href="/registro/negocio"
-              className="mt-12 inline-flex items-center gap-3 rounded-full bg-lux-text px-9 py-4 text-[12px] font-semibold uppercase tracking-[0.22em] text-lux-bg transition hover:bg-lux-accent"
-            >
-              Empezar gratis →
-            </Link>
+            <p className="mt-10 text-center text-sm text-lux-muted">
+              Débito automático con Mercado Pago · Cambiás de plan o cancelás cuando quieras · Para tus clientas, siempre gratis
+            </p>
           </Reveal>
         </div>
       </section>
@@ -133,7 +158,11 @@ export default async function Landing() {
                 ["¿Qué pasa cuando completan la tarjeta?", "Se habilita el premio, lo marcás como entregado cuando lo usa y automáticamente empieza una tarjeta nueva."],
                 [
                   "¿Cómo se paga?",
-                  `Cargás tu tarjeta una sola vez en Mercado Pago y se cobra sola cada mes, como Netflix: ${fmtMoney(price)} por mes. Si la cargás durante la prueba, no se cobra nada hasta que terminen tus ${trialDays} días gratis.`,
+                  `Cargás tu tarjeta una sola vez en Mercado Pago y se cobra sola cada mes, como Netflix: ${fmtMoney(prices.basic)} el plan Común o ${fmtMoney(prices.featured)} el Destacado. Si la cargás durante la prueba, no se cobra nada hasta que terminen tus ${trialDays} días gratis.`,
+                ],
+                [
+                  "¿Qué gano con el plan Destacado?",
+                  "Tu negocio aparece arriba de todo en la app, en «Destacados de la semana», con una tarjeta grande y tu marca. Las clientas que buscan dónde ir te ven primero. El orden de los destacados rota cada semana para que todos tengan su turno adelante.",
                 ],
                 [
                   "¿Puedo cancelar?",

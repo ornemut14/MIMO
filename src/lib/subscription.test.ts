@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { firstChargeDate, periodEndAfterPayment, subscriptionAccess } from "./subscription";
+import { firstChargeDate, periodEndAfterPayment, showsAsFeatured, subscriptionAccess } from "./subscription";
+import { weeklyOrder } from "./plans";
 
 const now = new Date("2026-12-16T12:00:00Z");
 const days = (n: number) => new Date(now.getTime() + n * 86_400_000);
@@ -40,5 +41,28 @@ describe("acceso al panel", () => {
   it("pago rechazado: unos días de margen y después se pausa", () => {
     expect(subscriptionAccess({ status: "past_due", trialEndsAt: null, currentPeriodEnd: days(-1) }, now).active).toBe(true);
     expect(subscriptionAccess({ status: "past_due", trialEndsAt: null, currentPeriodEnd: days(-5) }, now).active).toBe(false);
+  });
+});
+
+describe("destacados", () => {
+  const base = { trialEndsAt: null, currentPeriodEnd: days(10) };
+  it("aparece si tiene plan Destacado y el pago al día", () => {
+    expect(showsAsFeatured({ ...base, status: "active", plan: "featured" }, now)).toBe(true);
+  });
+  it("no aparece con plan Común", () => {
+    expect(showsAsFeatured({ ...base, status: "active", plan: "basic" }, now)).toBe(false);
+  });
+  it("en la prueba sin tarjeta no aparece", () => {
+    expect(showsAsFeatured({ status: "trialing", trialEndsAt: days(5), currentPeriodEnd: null, plan: "featured" }, now)).toBe(false);
+  });
+  it("si canceló, aparece hasta el fin del mes pagado", () => {
+    expect(showsAsFeatured({ ...base, status: "canceled", plan: "featured" }, now)).toBe(true);
+    expect(showsAsFeatured({ status: "canceled", trialEndsAt: null, currentPeriodEnd: days(-1), plan: "featured" }, now)).toBe(false);
+  });
+  it("el orden rota entre semanas pero es estable dentro de la misma", () => {
+    const list = Array.from({ length: 8 }, (_, i) => ({ id: i + 1 }));
+    expect(weeklyOrder(list, 10)).toEqual(weeklyOrder(list, 10));
+    expect(weeklyOrder(list, 10).map((x) => x.id)).not.toEqual(weeklyOrder(list, 11).map((x) => x.id));
+    expect(weeklyOrder(list, 10)).toHaveLength(8);
   });
 });

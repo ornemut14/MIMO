@@ -1,12 +1,12 @@
 import "server-only";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
+import type { PlanId } from "./plans";
 
 /** Valores que el superadmin cambia desde su panel. */
 export const SETTING_DEFAULTS = {
-  subscription_price: "9900",
-  /** Precio de lanzamiento: si es mayor a 0, es lo que pagan los negocios que se registran ahora. */
-  launch_price: "3000",
+  plan_basic_price: "3000",
+  plan_featured_price: "5000",
   trial_days: "14",
 } as const;
 
@@ -16,15 +16,9 @@ export async function getSettings() {
   const rows = await db.select().from(settings);
   const out: Record<SettingKey, string> = { ...SETTING_DEFAULTS };
   for (const r of rows) if (r.key in out) out[r.key as SettingKey] = r.value;
-  const regularPrice = Number(out.subscription_price);
-  const launchPrice = Number(out.launch_price) || 0;
-  const launch = launchPrice > 0 && launchPrice < regularPrice;
   return {
-    /** Lo que paga un negocio que se registra hoy. */
-    price: launch ? launchPrice : regularPrice,
-    regularPrice,
-    launchPrice,
-    launch,
+    /** Precio mensual vigente de cada plan. */
+    prices: { basic: Number(out.plan_basic_price), featured: Number(out.plan_featured_price) } as Record<PlanId, number>,
     trialDays: Number(out.trial_days),
   };
 }

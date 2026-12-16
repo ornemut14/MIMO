@@ -75,7 +75,9 @@ Cómo funciona el cobro:
 - Si la carga durante la prueba gratis, **no se cobra nada hasta que la prueba termina**.
 - **Cancelar:** desde el panel (**Suscripción → Cancelar suscripción**) o desvinculando la tarjeta en su cuenta de Mercado Pago. No se cobra más, y el negocio sigue usando el sistema hasta el final del mes ya pagado.
 - Si un cobro es rechazado, el panel avisa y deja unos días de margen para cargar otra tarjeta.
-- **Precio:** cada negocio guarda su precio mensual al registrarse. El precio de lanzamiento se configura en **Administración → Precio y prueba**, y quien se registra durante el lanzamiento lo mantiene mientras siga suscripto.
+- **Planes:** hay dos, **Común** ($3.000) y **Destacado** ($5.000). Los precios se cambian en **Administración → Planes y prueba**. Cada negocio mantiene el precio que tenía cuando eligió su plan.
+- **Destacados:** los negocios del plan Destacado con el pago al día aparecen arriba de todo en Explorar y en Negocios adheridos, en «Destacados de la semana». El orden rota cada semana. En la prueba sin tarjeta cargada no aparecen como destacados.
+- **Cambio de plan:** se hace desde **Plan y cobro**. Si el negocio ya tiene débito automático, el monto se actualiza en Mercado Pago y el nuevo precio rige desde el próximo cobro.
 
 Si esas variables quedan vacías, el botón no aparece y los pagos se registran a mano desde **Administración → Negocios**.
 

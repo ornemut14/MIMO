@@ -6,7 +6,8 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { db } from "@/db";
 import { businessCustomers, businessMembers, businesses, cards, categories, payments, programs, subscriptions, users } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth";
-import { subscriptionAccess } from "@/lib/subscription";
+import { showsAsFeatured, subscriptionAccess } from "@/lib/subscription";
+import { PLANS } from "@/lib/plans";
 import { fmtDate, fmtMoney } from "@/lib/utils";
 import { Badge, Card, PageHeader, Stat } from "@/components/ui";
 import { AdminSubscriptionActions } from "@/components/admin-subscription-actions";
@@ -65,6 +66,21 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
         </div>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
           <div>
+            <dt className="text-stone-500">Plan</dt>
+            <dd className="font-medium">
+              {PLANS[sub?.plan ?? "basic"].name}
+              {sub?.amount && <span className="text-stone-500"> · {fmtMoney(sub.amount)}/mes</span>}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-stone-500">Estado</dt>
+            <dd className="font-medium">{sub?.status === "active" && sub.providerRef ? "Débito automático" : a.label}</dd>
+          </div>
+          <div>
+            <dt className="text-stone-500">En Destacados</dt>
+            <dd className="font-medium">{showsAsFeatured(sub ?? null) ? "Sí" : "No"}</dd>
+          </div>
+          <div>
             <dt className="text-stone-500">Fin de la prueba</dt>
             <dd className="font-medium">{fmtDate(sub?.trialEndsAt)}</dd>
           </div>
@@ -77,7 +93,7 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
             <dd className="font-medium">{sub?.providerRef ? "Vinculado" : "No"}</dd>
           </div>
         </dl>
-        <AdminSubscriptionActions businessId={b.id} suspended={sub?.status === "suspended"} />
+        <AdminSubscriptionActions businessId={b.id} suspended={sub?.status === "suspended"} plan={sub?.plan ?? "basic"} />
       </Card>
 
       <Card className="mt-6">
