@@ -8,11 +8,23 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { authTokens, businessMembers, businesses, sessions, subscriptions, users } from "@/db/schema";
 import { IS_PROD } from "./config";
-import { addDays } from "./utils";
 import { subscriptionAccess } from "./subscription";
 
 export const SESSION_COOKIE = "session";
-const SESSION_DAYS = 180; // la sesión dura 6 meses: no hace falta volver a ingresar seguido
+/**
+ * La sesión no vence: solo termina si la persona toca "Cerrar sesión" (o si cambia la contraseña).
+ * En la base no tiene vencimiento real; la cookie dura el máximo que permiten los navegadores
+ * (400 días) y el proxy la renueva en cada visita, así que mientras se use no caduca nunca.
+ */
+const NO_EXPIRY = new Date("9999-12-31T00:00:00Z");
+export const SESSION_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
+export const sessionCookieOptions = {
+  httpOnly: true,
+  secure: IS_PROD,
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: SESSION_COOKIE_MAX_AGE,
+};
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -33,15 +45,8 @@ export function newQrCode(length = 10) {
 
 export async function createSession(userId: number) {
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = addDays(new Date(), SESSION_DAYS);
-  await db.insert(sessions).values({ id: sha256(token), userId, expiresAt });
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: IS_PROD,
-    sameSite: "lax",
-    path: "/",
-    expires: expiresAt,
-  });
+  await db.insert(sessions).values({ id: sha256(token), userId, expiresAt: NO_EXPIRY });
+  (await cookies()).set(SESSION_COOKIE, token, sessionCookieOptions);
 }
 
 export async function destroySession() {

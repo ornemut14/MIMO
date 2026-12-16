@@ -12,7 +12,16 @@ export function proxy(req: NextRequest) {
     url.search = `?next=${encodeURIComponent(req.nextUrl.pathname + req.nextUrl.search)}`;
     return NextResponse.redirect(url);
   }
-  return NextResponse.next();
+  // Renueva la cookie de sesión en cada visita: así la sesión no caduca mientras se use.
+  const res = NextResponse.next();
+  res.cookies.set("session", req.cookies.get("session")!.value, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 400 * 24 * 60 * 60, // el máximo que aceptan los navegadores
+  });
+  return res;
 }
 
 export const config = {
