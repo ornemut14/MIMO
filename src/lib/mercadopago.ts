@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "@/lib/monitor";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -109,7 +110,7 @@ export async function syncPrices(prices: Record<"basic" | "featured", number>, p
         await changeAmount(s.providerRef, amount, planNames[s.nextPlan]);
       } catch (e) {
         failed++;
-        console.error("[mercadopago] no se pudo actualizar el monto", s.businessId, e);
+        await logError("mercadopago", e, { path: `actualizar monto negocio ${s.businessId}` });
         continue;
       }
     }

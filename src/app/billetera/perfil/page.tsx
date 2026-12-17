@@ -1,7 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { LogOut, Store } from "lucide-react";
-import { getMembership, requireUser } from "@/lib/auth";
+import { currentSessionId, getMembership, requireUser } from "@/lib/auth";
+import { desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { sessions } from "@/db/schema";
+import { DeviceList } from "@/components/device-list";
 import { formatQrCode } from "@/lib/utils";
 import { getSettings } from "@/lib/settings";
 import { PROVINCES } from "@/lib/provinces";
@@ -9,14 +13,26 @@ import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { Badge, Card } from "@/components/ui";
 import { InstallButton } from "@/components/pwa";
 import { DeleteAccount } from "@/components/delete-account";
+import { PushToggle } from "@/components/push-toggle";
+import { vapidPublicKey } from "@/lib/push";
 import { logoutAction } from "@/app/(auth)/actions";
-import { changePasswordAction, updateProfileAction } from "../actions";
+import { changePasswordAction, closeOtherSessionsAction, updateProfileAction } from "../actions";
 
 export const metadata: Metadata = { title: "Mi perfil" };
 
 export default async function ProfilePage() {
   const user = await requireUser();
-  const [membership, { trialDays }] = await Promise.all([getMembership(user.id), getSettings()]);
+  const [membership, { trialDays }, devices, current] = await Promise.all([
+    getMembership(user.id),
+    getSettings(),
+    db
+      .select({ id: sessions.id, userAgent: sessions.userAgent, lastSeenAt: sessions.lastSeenAt, createdAt: sessions.createdAt })
+      .from(sessions)
+      .where(eq(sessions.userId, user.id))
+      .orderBy(desc(sessions.lastSeenAt))
+      .limit(30),
+    currentSessionId(),
+  ]);
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <h1 className="font-display text-4xl">Mi perfil</h1>
@@ -55,6 +71,12 @@ export default async function ProfilePage() {
       </Card>
 
       <Card>
+        <h2 className="font-semibold">Avisos en el celular</h2>
+        <p className="mt-1 mb-4 text-sm text-stone-500">Te avisamos cuando sumás sellos, cuando ganás un premio y cuando tu negocio te recuerda volver.</p>
+        <PushToggle publicKey={vapidPublicKey()} />
+      </Card>
+
+      <Card>
         <h2 className="mb-4 font-semibold">Cambiar contraseña</h2>
         <ActionForm action={changePasswordAction} resetOnSuccess>
           <Field label="Contraseña actual" name="current">
@@ -68,6 +90,12 @@ export default async function ProfilePage() {
           </SubmitButton>
         </ActionForm>
       </Card>
+
+      <DeviceList
+        devices={devices.map((d) => ({ ...d, current: d.id === current })).sort((a, b) => Number(b.current) - Number(a.current))}
+        closeOthers={closeOtherSessionsAction}
+        shared={!!membership}
+      />
 
       <InstallButton />
 

@@ -2,12 +2,15 @@
 
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
   businessCustomers,
+  businessReminders,
   businesses,
+  notificationLog,
   programRewards,
   programs,
   REWARD_TYPES,
@@ -21,6 +24,9 @@ import { validateMilestones } from "@/lib/stamps";
 import { deleteUpload, saveImage, UploadError } from "@/lib/uploads";
 import { normalizeQrCode } from "@/lib/utils";
 import { isProvinceSlug } from "@/lib/provinces";
+import { pushEnabled, sendPush } from "@/lib/push";
+import { CUSTOM_KEY, fillTemplate, findTemplate } from "@/lib/reminders";
+import { logError } from "@/lib/monitor";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -64,11 +70,33 @@ export async function addStampsAction(input: {
       note: parsed.data.note,
     });
     refresh();
+    // Aviso push a la clienta, después de responder (no demora la pantalla del negocio).
+    if (!data.duplicate) after(() => notifyStamps(client.id, business, data, parsed.data.quantity));
     return { ok: true, data };
   } catch (e) {
     if (e instanceof LoyaltyError) return { ok: false, error: e.message };
-    console.error(e);
+    await logError("sellos", e);
     return { ok: false, error: "No se pudieron guardar los sellos. Probá de nuevo." };
+  }
+}
+
+async function notifyStamps(userId: number, business: { id: number; name: string }, r: AddStampsResult, quantity: number) {
+  try {
+    const reward = r.unlocked.length > 0;
+    const left = r.totalStamps - r.stamps;
+    const delivered = await sendPush(userId, {
+      title: reward ? `¡Ganaste un premio en ${business.name}! 🎁` : `+${quantity} ${quantity === 1 ? "sello" : "sellos"} en ${business.name}`,
+      body: reward
+        ? `${r.unlocked.join(", ")}. Mostralo en tu próxima visita.`
+        : left > 0
+          ? `Llevás ${r.stamps} de ${r.totalStamps}. Te ${left === 1 ? "falta 1 sello" : `faltan ${left} sellos`} para tu premio.`
+          : "¡Completaste la tarjeta!",
+      url: `/billetera/tarjeta/${r.cardId}`,
+      tag: `tarjeta-${r.cardId}`,
+    });
+    if (delivered) await db.insert(notificationLog).values({ businessId: business.id, userId, kind: reward ? "reward" : "stamps", delivered });
+  } catch (e) {
+    await logError("push", e);
   }
 }
 
@@ -80,7 +108,7 @@ export async function redeemRewardAction(cardRewardId: number): Promise<Result<n
     return { ok: true, data: null };
   } catch (e) {
     if (e instanceof LoyaltyError) return { ok: false, error: e.message };
-    console.error(e);
+    await logError("premios", e);
     return { ok: false, error: "No se pudo registrar la entrega." };
   }
 }
@@ -262,3 +290,49 @@ export async function updateBusinessAction(_: FormState, data: FormData): Promis
   return { ok: true, message: "Cambios guardados." };
 }
 
+
+// ---------------------------------------------------------------------------
+// Avisos push (recordatorio automático)
+// ---------------------------------------------------------------------------
+
+export async function saveReminderAction(_: FormState, data: FormData): Promise<FormState> {
+  const { business } = await requireBusiness({ ownerOnly: true });
+  const parsed = z
+    .object({
+      enabled: z.preprocess((v) => v === "on", z.boolean()),
+      templateKey: z.string().min(1).max(60),
+      title: z.string().trim().min(3, "Escribí un título.").max(60, "Máximo 60 caracteres."),
+      body: z.string().trim().min(5, "Escribí el mensaje.").max(180, "Máximo 180 caracteres."),
+      intervalDays: z.coerce.number().int().min(3, "Mínimo 3 días.").max(180, "Máximo 180 días."),
+    })
+    .safeParse(formToObject(data));
+  if (!parsed.success) return zodErrors(parsed.error);
+  const v = parsed.data;
+  const templateKey = v.templateKey === CUSTOM_KEY || findTemplate(v.templateKey) ? v.templateKey : CUSTOM_KEY;
+  const values = { ...v, templateKey, updatedAt: new Date() };
+  await db
+    .insert(businessReminders)
+    .values({ businessId: business.id, ...values })
+    .onDuplicateKeyUpdate({ set: values });
+  refresh();
+  return {
+    ok: true,
+    message: v.enabled
+      ? `Listo. Cada clienta va a recibir el aviso ${v.intervalDays} días después de su última visita.`
+      : "Guardado. Los avisos automáticos están apagados.",
+  };
+}
+
+/** Manda el aviso al celular del dueño, para ver cómo queda. */
+export async function sendTestReminderAction(input: { title: string; body: string }): Promise<Result<{ delivered: number }>> {
+  const { business, user } = await requireBusiness({ ownerOnly: true });
+  if (!pushEnabled()) return { ok: false, error: "Los avisos push todavía no están configurados en el servidor." };
+  const vars = { name: user.name, business: business.name };
+  const title = fillTemplate(String(input.title ?? "").slice(0, 60), vars);
+  const body = fillTemplate(String(input.body ?? "").slice(0, 180), vars);
+  if (!title || !body) return { ok: false, error: "Completá el título y el mensaje." };
+  const delivered = await sendPush(user.id, { title, body, url: `/n/${business.slug}`, tag: "prueba" });
+  if (!delivered) return { ok: false, error: "No tenés los avisos activados en este dispositivo. Activalos desde Mi perfil y probá de nuevo." };
+  await db.insert(notificationLog).values({ businessId: business.id, userId: user.id, kind: "test", delivered });
+  return { ok: true, data: { delivered } };
+}

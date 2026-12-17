@@ -3,7 +3,7 @@ export const PLANS = {
   basic: {
     name: "Común",
     tagline: "Tu tarjeta de sellos y tu lugar en la app.",
-    features: ["Tarjetas y premios ilimitados", "Clientas ilimitadas", "Escáner QR y equipo", "Tu logo y tus colores", "Aparecés en Explorar"],
+    features: ["Tarjetas y premios ilimitados", "Clientas ilimitadas", "Escáner QR en varios celulares", "Tu logo y tus colores", "Aparecés en Explorar"],
   },
   featured: {
     name: "Destacado",

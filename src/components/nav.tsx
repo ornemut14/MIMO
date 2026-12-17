@@ -4,7 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  BarChart3,
+  Bell,
   CreditCard,
+  HeartPulse,
   Gift,
   Home,
   LayoutDashboard,
@@ -33,6 +36,9 @@ const ICONS = {
   card: CreditCard,
   activity: Activity,
   settings: Settings,
+  bell: Bell,
+  chart: BarChart3,
+  pulse: HeartPulse,
 };
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; exact?: boolean; highlight?: boolean };

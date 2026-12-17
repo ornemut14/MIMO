@@ -1,4 +1,5 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
 import type { PlanId } from "./plans";
@@ -8,6 +9,8 @@ export const SETTING_DEFAULTS = {
   plan_basic_price: "3000",
   plan_featured_price: "5000",
   trial_days: "14",
+  /** Última vez que corrieron los recordatorios automáticos (lo muestra Monitoreo). */
+  reminders_last_run: "",
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
@@ -25,4 +28,9 @@ export async function getSettings() {
 
 export async function saveSetting(key: SettingKey, value: string) {
   await db.insert(settings).values({ key, value }).onDuplicateKeyUpdate({ set: { value } });
+}
+
+export async function getSetting(key: SettingKey) {
+  const [row] = await db.select().from(settings).where(eq(settings.key, key));
+  return row?.value ?? SETTING_DEFAULTS[key];
 }

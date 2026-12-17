@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
 import { APP_NAME, APP_SLOGAN } from "@/lib/config";
 import { PwaRegister } from "@/components/pwa";
+import { Tracker } from "@/components/tracker";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         {children}
         <PwaRegister />
+        <Tracker />
       </body>
     </html>
   );

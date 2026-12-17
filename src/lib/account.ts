@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { businesses, businessMembers, users } from "@/db/schema";
+import { businesses, businessMembers, pageViews, users } from "@/db/schema";
 import { cancelSubscription } from "@/lib/mercadopago";
 import { deleteUpload } from "@/lib/uploads";
 
@@ -25,5 +25,7 @@ export async function deleteUserAccount(userId: number) {
     await db.delete(businesses).where(eq(businesses.id, b.id));
     await deleteUpload(b.logoPath);
   }
+  // Las visitas quedan para las estadísticas, pero sin saber de quién eran.
+  await db.update(pageViews).set({ userId: null }).where(eq(pageViews.userId, userId));
   await db.delete(users).where(eq(users.id, userId));
 }

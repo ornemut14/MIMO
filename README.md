@@ -6,7 +6,9 @@ Tarjetas de fidelización digitales para peluquerías, barberías, uñas, estét
 
 - **Negocios:** se registran solos con 14 días de prueba gratis, diseñan su tarjeta de sellos (cantidad, premios intermedios y finales, colores, logo), escanean el QR del cliente y le cargan sellos o le entregan premios.
 - **Clientes:** tienen un QR único y fijo, y una billetera con las tarjetas de todos los negocios a los que se suman. Ven sus sellos y premios actualizarse al instante.
-- **Superadministrador:** ve todos los negocios, registra pagos, extiende pruebas, suspende cuentas y configura el precio del plan y los días de prueba.
+- **Superadministrador:** ve todos los negocios, registra pagos, extiende pruebas, suspende cuentas, configura los precios de los planes y los días de prueba, y tiene **Estadísticas** (visitas, provincias, altas, sellos, con gráficos) y **Monitoreo** (errores del servidor y estado de los servicios).
+- **Roles:** cliente, negocio y admin. No hay rol de empleado: el equipo de un negocio usa la misma cuenta, abierta en varios celulares a la vez (Mi perfil → Dispositivos conectados).
+- **Avisos push:** a la clienta le llega un aviso al sumar sellos o ganar un premio, y el recordatorio automático que cada negocio configura en **Avisos push** (mensaje sugerido según el rubro y cada cuántos días desde la última visita).
 - Se instala en el celular como app (PWA), sin pasar por las tiendas.
 
 ## Tecnología
@@ -77,13 +79,22 @@ Cómo funciona el cobro:
 - Si la carga durante la prueba gratis, **no se cobra nada hasta que la prueba termina**.
 - **Cancelar:** desde el panel (**Suscripción → Cancelar suscripción**) o desvinculando la tarjeta en su cuenta de Mercado Pago. No se cobra más, y el negocio sigue usando el sistema hasta el final del mes ya pagado.
 - Si un cobro es rechazado, el panel avisa y deja unos días de margen para cargar otra tarjeta.
-- **Planes:** hay dos, **Común** ($3.000) y **Destacado** ($5.000). Los precios se cambian en **Administración → Planes y prueba**. Cada negocio mantiene el precio que tenía cuando eligió su plan.
-- **Destacados:** los negocios del plan Destacado con el pago al día aparecen arriba de todo en Explorar y en Negocios adheridos, en «Destacados de la semana». El orden rota cada semana. En la prueba sin tarjeta cargada no aparecen como destacados.
-- **Cambio de plan:** se hace desde **Plan y cobro**. Si el negocio ya tiene débito automático, el monto se actualiza en Mercado Pago y el nuevo precio rige desde el próximo cobro.
+- **Planes:** hay dos, **Común** ($3.000) y **Destacado** ($5.000). Los precios se cambian en **Administración → Planes y prueba** y se actualizan en todos lados: la landing, el registro, los paneles y el monto de cada débito automático en Mercado Pago (rige desde el próximo cobro).
+- **Plan por mes pagado:** cada cobro paga un mes de un plan. Antes del próximo débito, el negocio elige en **Plan y cobro** si renueva como Común o como Destacado; el cambio rige cuando se acredita ese pago.
+- **Destacados:** los negocios con el mes pagado como Destacado aparecen arriba de todo en Explorar y en Negocios adheridos, en «Destacados de la semana», hasta que vence ese mes. El orden rota cada semana. En la prueba gratis no aparecen como destacados.
 
 Si esas variables quedan vacías, el botón no aparece y los pagos se registran a mano desde **Administración → Negocios**.
 
 > La integración está hecha según la documentación de Mercado Pago pero **no fue probada con credenciales reales**. Probala con las credenciales de prueba antes de cobrar.
+
+## Avisos push
+
+1. Generá las claves: `npx web-push generate-vapid-keys` y copialas en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (y un mail de contacto en `VAPID_SUBJECT`).
+2. Listo: los recordatorios corren solos cada hora dentro del servidor. Si preferís un cron externo, poné `REMINDERS_SCHEDULER="off"` y llamá cada hora a `POST /api/cron/recordatorios` con `Authorization: Bearer <CRON_SECRET>`.
+
+- Funcionan en Android y en la compu. En iPhone, solo con la app instalada en la pantalla de inicio (iOS 16.4 o más nuevo).
+- A cada clienta se le recuerda como máximo 3 veces seguidas sin que vuelva; después no se insiste más.
+- Requieren HTTPS (en `localhost` también funcionan, para probar).
 
 ## Estructura
 
@@ -110,6 +121,4 @@ scripts/seed.ts      datos iniciales
 ## Pendiente para próximas versiones
 
 - Turnos, servicios y empleados por servicio.
-- Notificaciones push al celular.
-- Varios planes de suscripción.
 - Textos legales revisados por un profesional (los de `/terminos` y `/privacidad` son una base).

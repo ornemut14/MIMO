@@ -36,6 +36,20 @@
       "when": 1797510416441,
       "tag": "0004_plan_del_proximo_cobro",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1797510740277,
+      "tag": "0005_push_monitoreo_estadisticas",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797516728599,
+      "tag": "0006_sesiones_por_dispositivo",
+      "breakpoints": true
     }
   ]
 }

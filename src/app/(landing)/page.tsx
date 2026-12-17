@@ -67,7 +67,7 @@ export default async function Landing() {
               { icon: Gift, title: "Premios a tu medida", text: "Descuentos, servicios gratis o regalos. Uno a mitad de camino, otro al final, o los dos." },
               { icon: Sparkles, title: "Tu marca, tu tarjeta", text: "Tu logo, tus colores y el ícono de sello que elijas. Se ve tuya, no nuestra." },
               { icon: Smartphone, title: "Se instala como app", text: "Vos y tus clientas la abren desde un ícono en el celular, sin pasar por ningún store." },
-              { icon: Users, title: "Tu equipo incluido", text: "Sumá a quienes trabajan con vos para que escaneen y carguen sellos." },
+              { icon: Users, title: "Todo tu equipo", text: "Usá la misma cuenta en el celular de cada persona: todos escanean y cargan sellos a la vez." },
               { icon: BarChart3, title: "Todo registrado", text: "Quién cargó cada sello, qué premios se entregaron y cuándo. Sin discusiones." },
               { icon: QrCode, title: "Clientas nuevas", text: "Compartí tu link en Instagram y la gente se suma sola a tu tarjeta." },
             ].map((f, i) => (

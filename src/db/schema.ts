@@ -1,4 +1,4 @@
-﻿import {
+import {
   mysqlTable,
   int,
   varchar,
@@ -20,8 +20,8 @@ const now = () => sql`CURRENT_TIMESTAMP`;
 // Usuarios y sesiones
 // ---------------------------------------------------------------------------
 
-/** Toda persona tiene una cuenta y una billetera. Si ademÃ¡s es miembro de un
- * negocio, accede tambiÃ©n al panel de ese negocio. */
+/** Toda persona tiene una cuenta y una billetera. Si además es miembro de un
+ * negocio, accede también al panel de ese negocio. */
 export const users = mysqlTable("users", {
   id: int("id").autoincrement().primaryKey(),
   name: varchar("name", { length: 120 }).notNull(),
@@ -30,7 +30,7 @@ export const users = mysqlTable("users", {
   /** Provincia donde está ubicado el cliente (slug de lib/provinces). */
   province: varchar("province", { length: 60 }),
   passwordHash: varchar("password_hash", { length: 100 }).notNull(),
-  /** CÃ³digo fijo y Ãºnico del QR personal. No contiene datos personales. */
+  /** Código fijo y único del QR personal. No contiene datos personales. */
   qrCode: varchar("qr_code", { length: 16 }).notNull().unique(),
   isSuperadmin: boolean("is_superadmin").notNull().default(false),
   emailVerifiedAt: datetime("email_verified_at"),
@@ -46,6 +46,9 @@ export const sessions = mysqlTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     expiresAt: datetime("expires_at").notNull(),
+    /** Navegador y dispositivo, para la lista "Dispositivos conectados". */
+    userAgent: varchar("user_agent", { length: 200 }),
+    lastSeenAt: datetime("last_seen_at"),
     createdAt: datetime("created_at").notNull().default(now()),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
@@ -130,7 +133,7 @@ export const businessCustomers = mysqlTable(
 );
 
 // ---------------------------------------------------------------------------
-// SuscripciÃ³n (una sola, la paga cada negocio)
+// Suscripción (una sola, la paga cada negocio)
 // ---------------------------------------------------------------------------
 
 export const subscriptions = mysqlTable("subscriptions", {
@@ -144,7 +147,7 @@ export const subscriptions = mysqlTable("subscriptions", {
     .default("trialing"),
   trialEndsAt: datetime("trial_ends_at"),
   currentPeriodEnd: datetime("current_period_end"),
-  /** Referencia de la suscripciÃ³n en Mercado Pago (preapproval), cuando exista. */
+  /** Referencia de la suscripción en Mercado Pago (preapproval), cuando exista. */
   providerRef: varchar("provider_ref", { length: 120 }),
   /**
    * Plan del mes pagado: "basic" (común) o "featured" (destacado, aparece arriba en Explorar).
@@ -179,7 +182,7 @@ export const settings = mysqlTable("settings", {
 });
 
 // ---------------------------------------------------------------------------
-// FidelizaciÃ³n
+// Fidelización
 // ---------------------------------------------------------------------------
 
 export const STAMP_ICONS = ["star", "heart", "scissors", "nail", "sparkle", "crown", "coffee", "check"] as const;
@@ -207,10 +210,10 @@ export const programs = mysqlTable(
     fgColor: varchar("fg_color", { length: 7 }).notNull().default("#ffffff"),
     accentColor: varchar("accent_color", { length: 7 }).notNull().default("#f5b942"),
     terms: text("terms"),
-    /** DÃ­as de validez de cada tarjeta desde que se crea. Null = no vence. */
+    /** Días de validez de cada tarjeta desde que se crea. Null = no vence. */
     cardValidityDays: int("card_validity_days"),
     status: mysqlEnum("status", ["active", "paused", "ended"]).notNull().default("active"),
-    /** Si los clientes pueden sumarse solos desde la pÃ¡gina del negocio. */
+    /** Si los clientes pueden sumarse solos desde la página del negocio. */
     isPublic: boolean("is_public").notNull().default(true),
     createdAt: datetime("created_at").notNull().default(now()),
   },
@@ -228,7 +231,7 @@ export const programRewards = mysqlTable(
     stampsRequired: int("stamps_required").notNull(),
     type: mysqlEnum("type", REWARD_TYPES).notNull(),
     title: varchar("title", { length: 120 }).notNull(),
-    /** Porcentaje o importe, segÃºn el tipo. */
+    /** Porcentaje o importe, según el tipo. */
     value: decimal("value", { precision: 12, scale: 2 }),
     /** Los hitos se archivan en vez de borrarse, para no romper el historial. */
     archived: boolean("archived").notNull().default(false),
@@ -255,8 +258,8 @@ export const cards = mysqlTable(
     /** Copia de la cantidad de sellos del programa al crear la tarjeta. */
     totalStamps: int("total_stamps").notNull(),
     status: mysqlEnum("status", ["active", "completed", "expired"]).notNull().default("active"),
-    /** "programId:userId" mientras estÃ¡ activa, null si no: garantiza una sola
-     * tarjeta activa por cliente y programa (Ã­ndice Ãºnico). */
+    /** "programId:userId" mientras está activa, null si no: garantiza una sola
+     * tarjeta activa por cliente y programa (índice único). */
     activeKey: varchar("active_key", { length: 40 }),
     previousCardId: int("previous_card_id"),
     startedAt: datetime("started_at").notNull().default(now()),
@@ -283,7 +286,7 @@ export const cardRewards = mysqlTable(
       .references(() => programRewards.id),
     businessId: int("business_id").notNull(),
     userId: int("user_id").notNull(),
-    /** Copia del premio al desbloquearlo, por si el negocio lo edita despuÃ©s. */
+    /** Copia del premio al desbloquearlo, por si el negocio lo edita después. */
     title: varchar("title", { length: 120 }).notNull(),
     stampsRequired: int("stamps_required").notNull(),
     status: mysqlEnum("status", ["unlocked", "redeemed"]).notNull().default("unlocked"),
@@ -308,7 +311,7 @@ export const cardEvents = mysqlTable(
       .references(() => cards.id, { onDelete: "cascade" }),
     businessId: int("business_id").notNull(),
     userId: int("user_id").notNull(),
-    /** QuiÃ©n hizo la operaciÃ³n (empleado o dueÃ±o). */
+    /** Quién hizo la operación (la cuenta del negocio). */
     actorId: int("actor_id").notNull(),
     kind: mysqlEnum("kind", ["stamps", "adjust", "redeem", "completed", "renewed", "joined"]).notNull(),
     quantity: int("quantity").notNull().default(0),
@@ -323,6 +326,100 @@ export const cardEvents = mysqlTable(
     index("events_business_idx").on(t.businessId, t.createdAt),
     index("events_user_idx").on(t.userId),
   ],
+);
+
+// ---------------------------------------------------------------------------
+// Notificaciones push
+// ---------------------------------------------------------------------------
+
+/** Cada dispositivo (celular, compu) donde la persona activó los avisos. */
+export const pushSubscriptions = mysqlTable(
+  "push_subscriptions",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: varchar("endpoint", { length: 600 }).notNull(),
+    p256dh: varchar("p256dh", { length: 200 }).notNull(),
+    auth: varchar("auth", { length: 100 }).notNull(),
+    userAgent: varchar("user_agent", { length: 200 }),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [uniqueIndex("push_endpoint_idx").on(t.endpoint), index("push_user_idx").on(t.userId)],
+);
+
+/**
+ * Recordatorio automático de cada negocio: "pasaron N días desde tu última visita".
+ * El dueño elige un mensaje sugerido para su rubro (o lo escribe) y cada cuánto se manda.
+ */
+export const businessReminders = mysqlTable("business_reminders", {
+  businessId: int("business_id")
+    .primaryKey()
+    .references(() => businesses.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  /** Clave del mensaje sugerido elegido (lib/reminders), o "custom". */
+  templateKey: varchar("template_key", { length: 60 }).notNull(),
+  title: varchar("title", { length: 60 }).notNull(),
+  body: varchar("body", { length: 180 }).notNull(),
+  intervalDays: int("interval_days").notNull().default(30),
+  updatedAt: datetime("updated_at").notNull().default(now()),
+});
+
+/** Registro de avisos enviados: evita repetir y sirve para las estadísticas. */
+export const notificationLog = mysqlTable(
+  "notification_log",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    businessId: int("business_id").references(() => businesses.id, { onDelete: "cascade" }),
+    userId: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: mysqlEnum("kind", ["reminder", "stamps", "reward", "test"]).notNull(),
+    /** Evita mandar dos veces el mismo recordatorio (negocio:cliente:visita:número). */
+    dedupeKey: varchar("dedupe_key", { length: 120 }).unique(),
+    delivered: int("delivered").notNull().default(0),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [index("notif_user_idx").on(t.userId, t.businessId), index("notif_created_idx").on(t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Monitoreo y estadísticas (panel del admin)
+// ---------------------------------------------------------------------------
+
+/** Errores del servidor (los registra instrumentation.ts y lib/monitor). */
+export const errorLogs = mysqlTable(
+  "error_logs",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    source: varchar("source", { length: 40 }).notNull(),
+    message: varchar("message", { length: 500 }).notNull(),
+    digest: varchar("digest", { length: 64 }),
+    path: varchar("path", { length: 300 }),
+    method: varchar("method", { length: 10 }),
+    stack: text("stack"),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [index("errors_created_idx").on(t.createdAt)],
+);
+
+/** Visitas a páginas (sin datos personales: el visitante es un código al azar). */
+export const pageViews = mysqlTable(
+  "page_views",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    day: varchar("day", { length: 10 }).notNull(),
+    visitorId: varchar("visitor_id", { length: 32 }).notNull(),
+    userId: int("user_id"),
+    role: mysqlEnum("role", ["guest", "client", "business", "admin"]).notNull(),
+    path: varchar("path", { length: 200 }).notNull(),
+    province: varchar("province", { length: 60 }),
+    device: mysqlEnum("device", ["mobile", "desktop", "tablet"]).notNull(),
+    referrer: varchar("referrer", { length: 120 }),
+    createdAt: datetime("created_at").notNull().default(now()),
+  },
+  (t) => [index("views_day_idx").on(t.day), index("views_created_idx").on(t.createdAt)],
 );
 
 // ---------------------------------------------------------------------------

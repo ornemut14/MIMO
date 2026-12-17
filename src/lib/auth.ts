@@ -1,10 +1,10 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db";
 import { authTokens, businessMembers, businesses, sessions, subscriptions, users } from "@/db/schema";
 import { IS_PROD } from "./config";
@@ -43,9 +43,14 @@ export function newQrCode(length = 10) {
 // Sesiones (token aleatorio en cookie httpOnly; en la base solo su hash)
 // ---------------------------------------------------------------------------
 
+/**
+ * Cada inicio de sesión crea una sesión nueva y no toca las demás: la misma cuenta puede
+ * estar abierta en varios celulares a la vez (por ejemplo, todo el equipo de un negocio).
+ */
 export async function createSession(userId: number) {
   const token = randomBytes(32).toString("base64url");
-  await db.insert(sessions).values({ id: sha256(token), userId, expiresAt: NO_EXPIRY });
+  const userAgent = (await headers()).get("user-agent")?.slice(0, 200) ?? null;
+  await db.insert(sessions).values({ id: sha256(token), userId, expiresAt: NO_EXPIRY, userAgent, lastSeenAt: new Date() });
   (await cookies()).set(SESSION_COOKIE, token, sessionCookieOptions);
 }
 
@@ -87,6 +92,12 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
     .where(and(eq(sessions.id, sha256(token)), gt(sessions.expiresAt, new Date())))
     .limit(1);
   if (!row) return null;
+  // Última actividad del dispositivo (como mucho una escritura por hora).
+  const hourAgo = new Date(Date.now() - 3600_000);
+  db.update(sessions)
+    .set({ lastSeenAt: new Date() })
+    .where(and(eq(sessions.id, sha256(token)), or(isNull(sessions.lastSeenAt), lt(sessions.lastSeenAt, hourAgo))))
+    .catch(() => {});
   const { emailVerifiedAt, ...u } = row;
   return { ...u, emailVerified: !!emailVerifiedAt };
 });
@@ -176,4 +187,10 @@ export async function consumeAuthToken(token: string, type: "verify_email" | "re
 
 export async function revokeAllSessions(userId: number) {
   await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
+/** Sesión del dispositivo actual (su id en la base), para marcarla en la lista de dispositivos. */
+export async function currentSessionId() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? sha256(token) : null;
 }

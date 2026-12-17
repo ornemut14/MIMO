@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { asc } from "drizzle-orm";
-import { ChevronRight, CreditCard } from "lucide-react";
+import { ChevronRight, CreditCard, Smartphone } from "lucide-react";
 import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { requireBusiness } from "@/lib/auth";
@@ -127,6 +127,15 @@ export default async function SettingsPage() {
           </fieldset>
         </ActionForm>
       </Card>
+
+      <Link href="/billetera/perfil" className="flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200 hover:bg-stone-50">
+        <Smartphone className="size-5 text-brand-600" />
+        <span className="flex-1 text-sm">
+          <b className="block">¿Trabajás con un equipo?</b>
+          Iniciá sesión con esta misma cuenta en el celular de cada persona: todos pueden escanear y cargar sellos a la vez. Ves y cerrás los dispositivos desde Mi perfil.
+        </span>
+        <ChevronRight className="size-5 text-stone-400" />
+      </Link>
 
       <p className="text-center text-sm text-stone-500">
         ¿Querés dar de baja el negocio?{" "}

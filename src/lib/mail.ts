@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "@/lib/monitor";
 import nodemailer from "nodemailer";
 import { APP_NAME } from "./config";
 
@@ -31,7 +32,7 @@ export async function sendMail(to: string, subject: string, title: string, body:
       text: `${title}\n\n${body.replace(/<[^>]+>/g, "")}${cta ? `\n\n${cta.label}: ${cta.url}` : ""}`,
     });
   } catch (err) {
-    console.error(`[mail] No se pudo enviar "${subject}" a ${to}:`, (err as Error).message);
+    await logError("mail", err, { path: `mail «${subject}»` });
     if (cta) console.info(`[mail] Enlace: ${cta.url}`);
   }
 }

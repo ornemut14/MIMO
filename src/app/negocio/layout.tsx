@@ -11,6 +11,7 @@ const nav: NavItem[] = [
   { href: "/negocio/clientes", label: "Clientes", icon: "users" },
   { href: "/negocio/programas", label: "Tarjetas", icon: "card" },
   { href: "/negocio/actividad", label: "Actividad", icon: "activity" },
+  { href: "/negocio/avisos", label: "Avisos push", icon: "bell" },
   { href: "/negocio/ajustes", label: "Ajustes", icon: "settings" },
 ];
 

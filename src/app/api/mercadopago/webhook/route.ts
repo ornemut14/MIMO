@@ -1,4 +1,5 @@
 import { handleNotification, mercadoPagoEnabled, validSignature } from "@/lib/mercadopago";
+import { logError } from "@/lib/monitor";
 
 /** Avisos de Mercado Pago (configurar esta URL en el panel de desarrolladores de MP). */
 export async function POST(req: Request) {
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
   try {
     await handleNotification(type, id);
   } catch (e) {
-    console.error("[mercadopago]", e);
+    await logError("mercadopago", e, { path: `webhook ${type} ${id}` });
     return new Response("Error", { status: 500 }); // MP reintenta
   }
   return new Response("ok");

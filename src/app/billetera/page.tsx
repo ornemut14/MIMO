@@ -9,6 +9,8 @@ import { cardProps } from "@/lib/views";
 import { StampCard } from "@/components/stamp-card";
 import { ButtonLink, Empty } from "@/components/ui";
 import { InstallButton } from "@/components/pwa";
+import { PushToggle } from "@/components/push-toggle";
+import { vapidPublicKey } from "@/lib/push";
 
 export const metadata: Metadata = { title: "Mis tarjetas" };
 
@@ -36,6 +38,8 @@ export default async function WalletPage() {
         </div>
         <ChevronRight className="size-5 text-stone-400" />
       </Link>
+
+      <PushToggle publicKey={vapidPublicKey()} banner />
 
       {pending.length > 0 && (
         <Link href="/billetera/premios" className="mt-4 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-gold/25 to-gold/5 p-4 ring-1 ring-gold/40">

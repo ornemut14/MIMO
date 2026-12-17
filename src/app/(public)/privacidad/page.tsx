@@ -12,6 +12,17 @@ export default function Privacy() {
         <li>De los clientes: nombre, email, celular (opcional) y el historial de sellos y premios en cada negocio.</li>
         <li>De los negocios: nombre, rubro, datos de contacto, logo y los datos de la suscripción.</li>
       </ul>
+      <h2>Estadísticas y avisos</h2>
+      <ul>
+        <li>
+          Contamos las visitas para saber cómo se usa la plataforma (qué páginas, desde qué tipo de dispositivo y de qué provincia según tu cuenta).
+          Para eso guardamos un código al azar en tu navegador; no guardamos tu dirección IP.
+        </li>
+        <li>
+          Si activás los avisos, guardamos el permiso de tu dispositivo para mandarte notificaciones de tus sellos, premios y recordatorios de los
+          negocios donde tenés tarjeta. Los podés desactivar cuando quieras desde «Mi perfil».
+        </li>
+      </ul>
       <h2>Para qué los usamos</h2>
       <p>Solo para que funcionen las tarjetas de fidelización: identificar al cliente al escanear su QR, registrar sellos y premios, y avisar novedades de la cuenta.</p>
       <h2>Quién los ve</h2>

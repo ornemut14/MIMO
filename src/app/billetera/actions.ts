@@ -1,12 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { logError } from "@/lib/monitor";
+import { headers } from "next/headers";
 import { refresh } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { users } from "@/db/schema";
-import { destroySession, getUser, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
+import { pushSubscriptions, sessions, users } from "@/db/schema";
+import { currentSessionId, destroySession, getUser, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { deleteUserAccount } from "@/lib/account";
 import { fail, formToObject, zodErrors, type FormState } from "@/lib/form-state";
 import { joinProgram, LoyaltyError } from "@/lib/loyalty";
@@ -92,9 +94,46 @@ export async function deleteAccountAction(_: FormState, data: FormData): Promise
   try {
     await deleteUserAccount(user.id);
   } catch (e) {
-    console.error("[cuenta] no se pudo borrar", user.id, e);
+    await logError("cuenta", e, { path: `borrar usuario ${user.id}` });
     return fail("No pudimos cancelar tu débito automático en Mercado Pago. Probá de nuevo en unos minutos.");
   }
   await destroySession();
   redirect("/cuenta-borrada");
+}
+
+// ---------------------------------------------------------------------------
+// Avisos push en este dispositivo
+// ---------------------------------------------------------------------------
+
+export async function savePushSubscriptionAction(input: { endpoint: string; p256dh: string; auth: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireUser();
+  const parsed = z
+    .object({
+      endpoint: z.url().max(600).startsWith("https://"),
+      p256dh: z.string().min(20).max(200),
+      auth: z.string().min(8).max(100),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Este navegador devolvió datos inválidos para los avisos." };
+  const userAgent = (await headers()).get("user-agent")?.slice(0, 200) ?? null;
+  // Si el dispositivo ya estaba registrado (por ejemplo, con otra cuenta), pasa a esta.
+  await db
+    .insert(pushSubscriptions)
+    .values({ userId: user.id, ...parsed.data, userAgent })
+    .onDuplicateKeyUpdate({ set: { userId: user.id, p256dh: parsed.data.p256dh, auth: parsed.data.auth, userAgent } });
+  return { ok: true };
+}
+
+export async function removePushSubscriptionAction(endpoint: string) {
+  const user = await requireUser();
+  await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.userId, user.id), eq(pushSubscriptions.endpoint, String(endpoint).slice(0, 600))));
+}
+
+/** Cierra la sesión en todos los dispositivos menos en este. */
+export async function closeOtherSessionsAction() {
+  const user = await requireUser();
+  const current = await currentSessionId();
+  if (!current) return;
+  await db.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, current)));
+  refresh();
 }
