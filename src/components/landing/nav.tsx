@@ -21,7 +21,7 @@ export function LandingNav({ appName, slogan, loggedIn }: { appName: string; slo
         solid ? "border-b border-lux-text/10 bg-lux-bg/75 backdrop-blur-xl" : "border-b border-transparent",
       )}
     >
-      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-5 sm:px-8">
+      <div className="flex h-18 w-full items-center justify-between px-3 sm:px-4">
         <Link href="/" className="group leading-none">
           <span className="block font-display text-xl uppercase tracking-[0.16em] text-lux-text sm:text-2xl sm:tracking-[0.18em]">{appName}</span>
           <span className="mt-1 hidden text-[9px] uppercase tracking-[0.28em] text-lux-muted sm:block">{slogan}</span>
