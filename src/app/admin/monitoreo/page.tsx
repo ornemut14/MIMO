@@ -124,7 +124,7 @@ export default async function MonitorPage({ searchParams }: PageProps<"/admin/mo
             />
             <Check
               level={mercadoPagoEnabled() ? "ok" : "warn"}
-              title="Mercado Pago (débito automático)"
+              title="Mercado Pago (pagos)"
               detail={mercadoPagoEnabled() ? "Configurado." : "Sin credenciales: los pagos se registran a mano."}
             />
             <Check

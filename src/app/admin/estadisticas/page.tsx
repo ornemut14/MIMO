@@ -57,7 +57,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/admin/esta
         <Stat label="Clientas nuevas" value={sum(s.newClients)} hint={`${c.clients.toLocaleString("es-AR")} en total`} />
         <Stat label="Negocios nuevos" value={sum(s.newBusinesses)} hint={`${c.businesses} en total`} />
         <Stat label="Sellos cargados" value={sum(s.stamps).toLocaleString("es-AR")} hint={`${sum(s.redeemed)} premios entregados`} />
-        <Stat label="Ingreso mensual (débitos activos)" value={fmtMoney(c.mrr)} hint={`${c.activeBasic} Común · ${c.activeFeatured} Destacado`} />
+        <Stat label="Ingreso mensual (planes al día)" value={fmtMoney(c.mrr)} hint={`${c.activeBasic} Común · ${c.activeFeatured} Destacado`} />
         <Stat label="En prueba gratis" value={c.trialing} hint={`${c.problems} con pago rechazado o suspendidos`} />
         <Stat label="Con avisos push" value={c.pushUsers} hint="Personas que los activaron" />
       </div>

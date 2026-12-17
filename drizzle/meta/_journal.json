@@ -43,6 +43,13 @@
       "when": 1797517961115,
       "tag": "0005_planes_push_monitoreo_sesiones",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797518691578,
+      "tag": "0006_renovacion_manual",
+      "breakpoints": true
     }
   ]
 }

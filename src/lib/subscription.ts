@@ -63,26 +63,8 @@ export function addMonths(d: Date, months: number) {
 export const addMonth = (d: Date) => addMonths(d, 1);
 
 /**
- * Cuándo hacer el primer débito al cargar la tarjeta: cuando termina lo que ya tiene
- * (prueba gratis o un período pagado). Si no le queda nada, en el momento (null).
- */
-export function firstChargeDate(sub: NonNullable<Sub>, now = new Date()): Date | null {
-  const candidates = [sub.status === "trialing" ? sub.trialEndsAt : null, sub.currentPeriodEnd].filter(
-    (d): d is Date => !!d && d.getTime() > now.getTime() + 3_600_000,
-  );
-  if (!candidates.length) return null;
-  return new Date(Math.max(...candidates.map((d) => d.getTime())));
-}
-
-/** Hasta cuándo queda pagado después de un cobro aprobado: un mes desde el vencimiento (o desde hoy si ya venció). */
-export function periodEndAfterPayment(currentPeriodEnd: Date | null, paidAt: Date) {
-  const base = currentPeriodEnd && currentPeriodEnd > paidAt ? currentPeriodEnd : paidAt;
-  return addMonth(base);
-}
-
-/**
  * Si el negocio aparece en "Destacados": plan Destacado con el pago al día
- * (débito automático activo o un mes pagado vigente). En la prueba sin tarjeta, no.
+ * (un mes pagado vigente). En la prueba gratis, no.
  */
 export function showsAsFeatured(sub: (NonNullable<Sub> & { plan: "basic" | "featured" }) | null, now = new Date()) {
   if (!sub || sub.plan !== "featured") return false;
@@ -91,8 +73,8 @@ export function showsAsFeatured(sub: (NonNullable<Sub> & { plan: "basic" | "feat
 }
 
 /**
- * ¿Tiene un mes pagado corriendo? Mientras dure, el plan no cambia: lo que elija el negocio
- * se aplica recién cuando vence, con el próximo cobro.
+ * ¿Tiene un mes pagado corriendo? Mientras dure, el plan no cambia: si renueva antes,
+ * el plan nuevo rige recién cuando vence.
  */
 export function paidMonthRunning(sub: Sub, now = new Date()) {
   if (!sub || (sub.status !== "active" && sub.status !== "canceled")) return false;
@@ -105,4 +87,39 @@ export function reservesNextFeatured(
   now = new Date(),
 ) {
   return !!sub && sub.plan === "basic" && sub.nextPlan === "featured" && paidMonthRunning(sub, now);
+}
+
+/** Días antes del vencimiento en que aparece el aviso y se puede renovar. */
+export const RENEW_WINDOW_DAYS = 7;
+
+export type RenewalState = {
+  /** Si ahora puede elegir plan y pagar. */
+  canPay: boolean;
+  /** Cuándo vence lo que tiene (prueba o mes pagado). */
+  dueAt: Date | null;
+  /** Desde cuándo puede renovar (si todavía no puede). */
+  opensAt: Date | null;
+  /** Vence dentro de los próximos días o ya venció: hay que avisarle. */
+  dueSoon: boolean;
+  expired: boolean;
+};
+
+/**
+ * No hay débito automático: cada mes el negocio elige plan y paga.
+ * Puede pagar en la prueba, con el plan vencido o en los últimos días del mes pagado.
+ */
+export function renewalState(sub: Sub, now = new Date()): RenewalState {
+  const off = { canPay: false, dueAt: null, opensAt: null, dueSoon: false, expired: false };
+  if (!sub || sub.status === "suspended") return off;
+  const windowMs = RENEW_WINDOW_DAYS * 86_400_000;
+  const paidEnd = sub.currentPeriodEnd;
+  const trialEnd = sub.status === "trialing" ? sub.trialEndsAt : null;
+  const dueAt = paidEnd && (!trialEnd || paidEnd > trialEnd) ? paidEnd : trialEnd;
+  if (!dueAt) return { ...off, canPay: true, expired: true };
+  const expired = dueAt <= now;
+  const dueSoon = expired || dueAt.getTime() - now.getTime() <= windowMs;
+  // En la prueba se puede pagar cuando quiera (el mes arranca al terminar la prueba).
+  if (sub.status === "trialing" && !paidEnd) return { canPay: true, dueAt, opensAt: null, dueSoon, expired };
+  if (dueSoon) return { canPay: true, dueAt, opensAt: null, dueSoon, expired };
+  return { canPay: false, dueAt, opensAt: new Date(dueAt.getTime() - windowMs), dueSoon: false, expired: false };
 }

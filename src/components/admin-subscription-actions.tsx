@@ -14,7 +14,7 @@ export function AdminSubscriptionActions({ businessId, suspended, plan }: { busi
     <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-4">
       <button
         disabled={pending}
-        onClick={() => run("¿Registrar un pago manual de 1 mes?", () => manualPaymentAction(businessId, 1))}
+        onClick={() => run("¿Registrar un pago manual de 1 mes? Renueva el plan que tiene (o el que ya eligió).", () => manualPaymentAction(businessId, 1))}
         className={buttonClass({ size: "sm" })}
       >
         Registrar pago (1 mes)

@@ -68,15 +68,15 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
         </div>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
           <div>
-            <dt className="text-stone-500">Plan este mes · próximo cobro</dt>
+            <dt className="text-stone-500">Plan</dt>
             <dd className="font-medium">
-              {PLANS[sub?.plan ?? "basic"].name} · {PLANS[sub?.nextPlan ?? "basic"].name}
-              {sub?.amount && <span className="text-stone-500"> ({fmtMoney(sub.amount)})</span>}
+              {PLANS[sub?.plan ?? "basic"].name}
+              {sub?.amount && <span className="text-stone-500"> (último pago {fmtMoney(sub.amount)})</span>}
             </dd>
           </div>
           <div>
             <dt className="text-stone-500">Estado</dt>
-            <dd className="font-medium">{sub?.status === "active" && sub.providerRef ? "Débito automático" : a.label}</dd>
+            <dd className="font-medium">{a.label}</dd>
           </div>
           <div>
             <dt className="text-stone-500">En Destacados</dt>
@@ -91,8 +91,8 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
             <dd className="font-medium">{fmtDate(sub?.currentPeriodEnd)}</dd>
           </div>
           <div>
-            <dt className="text-stone-500">Mercado Pago</dt>
-            <dd className="font-medium">{sub?.providerRef ? "Vinculado" : "No"}</dd>
+            <dt className="text-stone-500">Ya renovó</dt>
+            <dd className="font-medium">{sub?.planChangesAt ? `Sí, ${PLANS[sub.nextPlan].name} desde el ${fmtDate(sub.planChangesAt)}` : "No"}</dd>
           </div>
           {waitRow && (
             <div>

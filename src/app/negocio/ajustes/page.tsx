@@ -142,7 +142,7 @@ export default async function SettingsPage() {
         <Link href="/billetera/perfil" className="underline hover:text-red-700">
           Borrá tu cuenta desde Mi perfil
         </Link>
-        : se cancela el débito y se borran todos los datos.
+        : se borran todos los datos del negocio.
       </p>
     </div>
   );

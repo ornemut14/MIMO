@@ -147,16 +147,18 @@ export const subscriptions = mysqlTable("subscriptions", {
     .default("trialing"),
   trialEndsAt: datetime("trial_ends_at"),
   currentPeriodEnd: datetime("current_period_end"),
-  /** Referencia de la suscripción en Mercado Pago (preapproval), cuando exista. */
+  /** Sin uso desde que no hay débito automático (quedaba la referencia del preapproval de Mercado Pago). */
   providerRef: varchar("provider_ref", { length: 120 }),
   /**
    * Plan del mes pagado: "basic" (común) o "featured" (destacado exclusivo, cupo máximo de 5 por mes).
-   * Rige hasta que vence ese mes; con el próximo cobro pasa a ser `nextPlan`.
+   * Rige hasta que vence ese mes; si ya renovó con otro plan, en `planChangesAt` pasa a ser `nextPlan`.
    */
   plan: mysqlEnum("plan", ["basic", "featured"]).notNull().default("basic"),
-  /** Plan elegido para el próximo cobro (el negocio lo puede cambiar antes de que se debite). */
+  /** Plan ya pagado para el mes siguiente (si renovó antes de que venza el actual). */
   nextPlan: mysqlEnum("next_plan", ["basic", "featured"]).notNull().default("basic"),
-  /** Monto del próximo cobro (precio vigente de `nextPlan`; se actualiza si el admin cambia los precios). */
+  /** Cuándo pasa a regir `nextPlan` (el vencimiento del mes que estaba corriendo al renovar). */
+  planChangesAt: datetime("plan_changes_at"),
+  /** Monto del último pago. */
   amount: decimal("amount", { precision: 12, scale: 2 }),
   updatedAt: datetime("updated_at").notNull().default(now()),
 });
@@ -395,7 +397,7 @@ export const notificationLog = mysqlTable(
     userId: int("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    kind: mysqlEnum("kind", ["reminder", "stamps", "reward", "test"]).notNull(),
+    kind: mysqlEnum("kind", ["reminder", "stamps", "reward", "test", "renewal"]).notNull(),
     /** Evita mandar dos veces el mismo recordatorio (negocio:cliente:visita:número). */
     dedupeKey: varchar("dedupe_key", { length: 120 }).unique(),
     delivered: int("delivered").notNull().default(0),

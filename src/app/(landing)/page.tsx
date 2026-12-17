@@ -143,7 +143,7 @@ export default async function Landing() {
           </div>
           <Reveal delay={0.3}>
             <p className="mt-10 text-center text-sm text-lux-muted">
-              Débito automático con Mercado Pago · Cambiás de plan o cancelás cuando quieras · Para tus clientas, siempre gratis
+              Pagás mes a mes con Mercado Pago, sin débito automático · Elegís tu plan en cada renovación · Para tus clientas, siempre gratis
             </p>
           </Reveal>
         </div>
@@ -167,7 +167,7 @@ export default async function Landing() {
                 ["¿Qué pasa cuando completan la tarjeta?", "Se habilita el premio, lo marcás como entregado cuando lo usa y automáticamente empieza una tarjeta nueva."],
                 [
                   "¿Cómo se paga?",
-                  `Suscripción mensual con Mercado Pago: ${fmtMoney(prices.basic)} el plan Común o ${fmtMoney(prices.featured)} el Destacado. Incluye ${trialDays} días de prueba gratis: si la cargás durante la prueba, no se cobra nada hasta que terminen tus ${trialDays} días gratis.`,
+                  `Pagás mes a mes con Mercado Pago: ${fmtMoney(prices.basic)} el plan Común o ${fmtMoney(prices.featured)} el Destacado. Empezás con ${trialDays} días de prueba gratis. No hay débito automático: antes de cada vencimiento te avisamos, elegís el plan y tocás «Pagar».`,
                 ],
                 [
                   "¿Qué gano con el plan Destacado?",
@@ -175,7 +175,7 @@ export default async function Landing() {
                 ],
                 [
                   "¿Puedo cancelar?",
-                  "Cuando quieras, con un botón desde tu panel (o desvinculando la tarjeta en Mercado Pago). No se cobra más y seguís usando todo hasta el final del mes que ya pagaste.",
+                  "Sí: simplemente no renovás. Como no hay débito automático, nunca se te cobra nada que no hayas pagado vos, y seguís usando todo hasta el final del mes que ya pagaste.",
                 ],
               ].map(([q, a]) => (
                 <details key={q} className="group border-b border-lux-text/15 py-6">

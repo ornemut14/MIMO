@@ -26,7 +26,7 @@ export function DeleteAccount({ businessName }: { businessName?: string | null }
         <li>Se borran tus tarjetas, sellos y premios sin usar. No se pueden recuperar.</li>
         {businessName && (
           <li>
-            También se borra tu negocio <b>{businessName}</b>, con sus tarjetas y clientes, y se cancela el débito automático.
+            También se borra tu negocio <b>{businessName}</b>, con sus tarjetas y clientes.
           </li>
         )}
         <li>Tu QR deja de funcionar.</li>

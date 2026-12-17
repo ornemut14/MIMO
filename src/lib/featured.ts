@@ -4,11 +4,9 @@ import { db } from "@/db";
 import { businessMembers, businesses, featuredWaitlist, subscriptions, users } from "@/db/schema";
 import { APP_NAME, APP_URL } from "./config";
 import { sendMail } from "./mail";
-import { changeAmount, mercadoPagoEnabled } from "./mercadopago";
-import { FEATURED_LIMIT, PLANS } from "./plans";
-import { getSettings } from "./settings";
-import { logError } from "./monitor";
-import { paidMonthRunning, reservesNextFeatured, showsAsFeatured } from "./subscription";
+import { applyScheduledPlanChanges } from "./billing";
+import { FEATURED_LIMIT } from "./plans";
+import { reservesNextFeatured, showsAsFeatured } from "./subscription";
 import { fmtDate } from "./utils";
 
 /** Horas que se guarda un lugar liberado (o una reserva por pago pendiente) para el negocio. */
@@ -122,7 +120,8 @@ export type FeaturedSyncResult = {
  * 3) avisa por mail al primero de la lista cuando se libera un lugar.
  */
 export async function syncFeaturedQueue(now = new Date()): Promise<FeaturedSyncResult> {
-  const { prices } = await getSettings();
+  // Primero, los planes ya pagados cuyo mes anterior terminó pasan a regir.
+  await applyScheduledPlanChanges(now);
   const waitRows = await db
     .select()
     .from(featuredWaitlist)
@@ -144,22 +143,18 @@ export async function syncFeaturedQueue(now = new Date()): Promise<FeaturedSyncR
     else toDowngrade.push(sub);
   }
 
+  // Sin cobro automático: alcanza con pasarlos a Común (el próximo pago lo elige el negocio).
   for (const sub of toDowngrade) {
-    if (sub.status === "active" && sub.providerRef && mercadoPagoEnabled()) {
-      await changeAmount(sub.providerRef, prices.basic, PLANS.basic.name).catch((e) =>
-        logError("destacados", e, { path: `actualizar monto negocio ${sub.businessId}` }),
-      );
-    }
     await db
       .update(subscriptions)
-      .set({ plan: "basic", nextPlan: "basic", amount: String(prices.basic), updatedAt: now })
+      .set({ plan: "basic", nextPlan: "basic", planChangesAt: null, updatedAt: now })
       .where(eq(subscriptions.id, sub.id));
   }
 
   // Reservas para el mes que viene: las vencidas sin pagar se liberan.
   const { ids: reserved, stale } = await reservedIds(now);
   for (const sub of stale) {
-    await db.update(subscriptions).set({ nextPlan: "basic", amount: String(prices.basic), updatedAt: now }).where(eq(subscriptions.id, sub.id));
+    await db.update(subscriptions).set({ nextPlan: "basic", planChangesAt: null, updatedAt: now }).where(eq(subscriptions.id, sub.id));
   }
 
   // Revisar cada fila de la lista: reclamada, vencida u oferta vigente.
@@ -256,96 +251,76 @@ async function reserveSpotForPayment(
 }
 
 /**
- * Intenta pasar un negocio al plan Destacado.
- * - Si los 5 lugares están ocupados, lo anota en la lista de prioridad.
- * - Si hay lugar y tiene un mes pagado corriendo, el cambio se aplica recién cuando vence:
- *   se le reserva el lugar y el próximo cobro pasa a ser de Destacado ("scheduled").
- * - Si no tiene un mes pagado (prueba, vencido) o lo pide el admin (`immediate`), se activa ya.
+ * Antes de mandar a pagar un mes de Destacado: le asegura el lugar.
+ * - Si ya lo tiene (es Destacado o lo reservó), sigue.
+ * - Si hay lugar (o una oferta vigente de la lista), se lo guarda unas horas mientras paga.
+ * - Si los 5 están ocupados, lo anota en la lista de prioridad y no se cobra.
  */
-export async function requestFeaturedPlan(businessId: number, opts: { immediate?: boolean } = {}): Promise<"featured" | "scheduled" | "waitlisted"> {
+export async function prepareFeaturedCheckout(businessId: number): Promise<"ok" | "waitlisted"> {
   const now = new Date();
   await syncFeaturedQueue(now);
+  const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.businessId, businessId)).limit(1);
+  if (!sub) throw new Error("Sin suscripción");
+  if (occupiesFeaturedSpot(sub, now) || reservesNextFeatured(sub, now)) return "ok";
+  const [waitRow] = await db.select().from(featuredWaitlist).where(eq(featuredWaitlist.businessId, businessId)).limit(1);
+  const hasOffer = waitRow?.status === "notified" && !!waitRow.offerExpiresAt && waitRow.offerExpiresAt > now;
+  if (hasOffer) return "ok";
+  const snapshot = await getFeaturedSnapshot(now);
+  if (snapshot.spotsLeft <= 0) {
+    await joinFeaturedWaitlist(businessId, waitRow, now);
+    return "waitlisted";
+  }
+  await reserveSpotForPayment(businessId, waitRow, now, new Date(now.getTime() + FEATURED_OFFER_HOURS * 3_600_000));
+  return "ok";
+}
 
+/** Anotarse en la lista de prioridad sin pagar (cuando los 5 lugares están ocupados). */
+export async function joinWaitlist(businessId: number) {
+  const now = new Date();
+  const [waitRow] = await db.select().from(featuredWaitlist).where(eq(featuredWaitlist.businessId, businessId)).limit(1);
+  await joinFeaturedWaitlist(businessId, waitRow, now);
+}
+
+/**
+ * El admin pasa un negocio a Destacado en el acto (cortesía o pago por fuera).
+ * Si los 5 lugares están ocupados, lo anota en la lista de prioridad.
+ */
+export async function requestFeaturedPlan(businessId: number): Promise<"featured" | "waitlisted"> {
+  const now = new Date();
+  await syncFeaturedQueue(now);
   const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.businessId, businessId)).limit(1);
   if (!sub) throw new Error("Sin suscripción");
   if (sub.plan === "featured") {
-    // Ya tiene el lugar (por ejemplo, había elegido pasar a Común el mes que viene y se arrepintió).
-    if (sub.nextPlan !== "featured") await setNextCharge(sub, "featured");
+    await db.update(subscriptions).set({ nextPlan: "featured", planChangesAt: null, updatedAt: now }).where(eq(subscriptions.id, sub.id));
     return "featured";
   }
-
   const [waitRow] = await db.select().from(featuredWaitlist).where(eq(featuredWaitlist.businessId, businessId)).limit(1);
   const hasOffer = waitRow?.status === "notified" && !!waitRow.offerExpiresAt && waitRow.offerExpiresAt > now;
   const snapshot = await getFeaturedSnapshot(now);
-
   if (!hasOffer && snapshot.spotsLeft <= 0 && !reservesNextFeatured(sub, now)) {
     await joinFeaturedWaitlist(businessId, waitRow, now);
     return "waitlisted";
   }
-
-  if (!opts.immediate && paidMonthRunning(sub, now)) {
-    // Respeta el mes ya pagado como Común: Destacado desde el próximo cobro, con el lugar reservado.
-    await setNextCharge(sub, "featured");
-    await syncFeaturedQueue(now);
-    return "scheduled";
-  }
-
-  // Si todavía no ocuparía el lugar por sí mismo (prueba vencida, suscripción cancelada, etc.),
-  // se le guarda el cupo por 72 horas mientras completa el pago.
-  const willHold = occupiesFeaturedSpot({ ...sub, plan: "featured" }, now);
-  if (!willHold && !hasOffer) {
+  if (!occupiesFeaturedSpot({ ...sub, plan: "featured" }, now) && !hasOffer) {
     await reserveSpotForPayment(businessId, waitRow, now, new Date(now.getTime() + FEATURED_OFFER_HOURS * 3_600_000));
-  }
-
-  const { prices } = await getSettings();
-  if (sub.status === "active" && sub.providerRef && mercadoPagoEnabled()) {
-    await changeAmount(sub.providerRef, prices.featured, PLANS.featured.name);
   }
   await db
     .update(subscriptions)
-    .set({ plan: "featured", nextPlan: "featured", amount: String(prices.featured), updatedAt: now })
+    .set({ plan: "featured", nextPlan: "featured", planChangesAt: null, updatedAt: now })
     .where(eq(subscriptions.id, sub.id));
   await syncFeaturedQueue(now);
   return "featured";
 }
 
-/** Cambia el plan y el monto del próximo cobro (también en Mercado Pago, si hay débito activo). */
-async function setNextCharge(sub: typeof subscriptions.$inferSelect, plan: "basic" | "featured") {
-  const { prices } = await getSettings();
-  if (sub.status === "active" && sub.providerRef && mercadoPagoEnabled()) {
-    await changeAmount(sub.providerRef, prices[plan], PLANS[plan].name);
-  }
-  await db.update(subscriptions).set({ nextPlan: plan, amount: String(prices[plan]), updatedAt: new Date() }).where(eq(subscriptions.id, sub.id));
-}
-
-/**
- * Pasa un negocio al plan Común y libera su lugar (si tenía).
- * `atNextCharge` (lo que elige el negocio): con un mes pagado corriendo, el plan no cambia hasta
- * que vence; pasa a Común con el próximo cobro. Sin esa opción (el admin), el cambio es en el acto.
- */
-export async function switchToBasicPlan(businessId: number, opts: { atNextCharge?: boolean } = {}) {
+/** El admin pasa un negocio a Común en el acto y libera su lugar (si tenía). */
+export async function switchToBasicPlan(businessId: number) {
   const now = new Date();
   const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.businessId, businessId)).limit(1);
   if (!sub) throw new Error("Sin suscripción");
   if (sub.plan === "basic" && sub.nextPlan === "basic") return;
-  if (opts.atNextCharge && paidMonthRunning(sub, now)) {
-    // Respeta el mes ya pagado: pasa a Común desde el próximo cobro. Si había reservado
-    // Destacado para el mes que viene, libera esa reserva.
-    await setNextCharge(sub, "basic");
-    await db
-      .update(featuredWaitlist)
-      .set({ status: "canceled", updatedAt: now })
-      .where(and(eq(featuredWaitlist.businessId, businessId), inArray(featuredWaitlist.status, ["waiting", "notified"])));
-    await syncFeaturedQueue(now);
-    return;
-  }
-  const { prices } = await getSettings();
-  if (sub.status === "active" && sub.providerRef && mercadoPagoEnabled()) {
-    await changeAmount(sub.providerRef, prices.basic, PLANS.basic.name);
-  }
   await db
     .update(subscriptions)
-    .set({ plan: "basic", nextPlan: "basic", amount: String(prices.basic), updatedAt: now })
+    .set({ plan: "basic", nextPlan: "basic", planChangesAt: null, updatedAt: now })
     .where(eq(subscriptions.id, sub.id));
   await db
     .update(featuredWaitlist)

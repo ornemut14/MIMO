@@ -19,7 +19,7 @@ export default function Terms() {
       <ul>
         <li>Cada negocio define y cumple las condiciones de su programa: cantidad de sellos, premios, vencimientos y reglas de canje.</li>
         <li>Los premios los otorga el negocio, no {APP_NAME}.</li>
-        <li>La suscripción es mensual, se paga por adelantado y puede cancelarse en cualquier momento. Al vencer sin pago, el panel queda en modo lectura.</li>
+        <li>El plan es mensual y se paga por adelantado, sin débito automático: cada mes el negocio elige su plan y lo paga. Si no renueva, no se cobra nada y, al vencer, el panel queda en modo lectura.</li>
       </ul>
       <h2>4. Clientes</h2>
       <p>El uso de la billetera es gratuito. Los sellos y premios solo tienen valor dentro del programa del negocio que los otorgó.</p>

@@ -95,7 +95,7 @@ export async function deleteAccountAction(_: FormState, data: FormData): Promise
     await deleteUserAccount(user.id);
   } catch (e) {
     await logError("cuenta", e, { path: `borrar usuario ${user.id}` });
-    return fail("No pudimos cancelar tu débito automático en Mercado Pago. Probá de nuevo en unos minutos.");
+    return fail("No pudimos borrar tu cuenta. Probá de nuevo en unos minutos.");
   }
   await destroySession();
   redirect("/cuenta-borrada");

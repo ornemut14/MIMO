@@ -33,7 +33,7 @@ export default async function AdminSettings() {
         </ActionForm>
       </Card>
       {mercadoPagoEnabled() ? (
-        <Notice tone="ok">Mercado Pago está conectado: los negocios pueden pagar con débito automático.</Notice>
+        <Notice tone="ok">Mercado Pago está conectado: los negocios renuevan su plan pagando mes a mes (sin débito automático).</Notice>
       ) : (
         <Notice tone="warn">
           Mercado Pago no está conectado. Completá <code>MP_ACCESS_TOKEN</code> y <code>MP_WEBHOOK_SECRET</code> en el archivo .env. Mientras tanto, registrá los

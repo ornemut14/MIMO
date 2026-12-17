@@ -1,33 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, firstChargeDate, paidMonthRunning, periodEndAfterPayment, reservesNextFeatured, showsAsFeatured, subscriptionAccess } from "./subscription";
+import { addMonths, paidMonthRunning, renewalState, reservesNextFeatured, showsAsFeatured, subscriptionAccess } from "./subscription";
 import { featuredOrder } from "./plans";
 
 const now = new Date("2026-12-16T12:00:00Z");
 const days = (n: number) => new Date(now.getTime() + n * 86_400_000);
-
-describe("primer cobro al cargar la tarjeta", () => {
-  it("durante la prueba, se cobra recién cuando termina", () => {
-    expect(firstChargeDate({ status: "trialing", trialEndsAt: days(10), currentPeriodEnd: null }, now)).toEqual(days(10));
-  });
-  it("con la prueba vencida, se cobra en el momento", () => {
-    expect(firstChargeDate({ status: "trialing", trialEndsAt: days(-1), currentPeriodEnd: null }, now)).toBeNull();
-  });
-  it("si canceló y todavía tiene un mes pagado, al reactivar se cobra cuando ese mes termina", () => {
-    expect(firstChargeDate({ status: "canceled", trialEndsAt: days(-40), currentPeriodEnd: days(12) }, now)).toEqual(days(12));
-  });
-});
-
-describe("período pagado después de un cobro", () => {
-  it("el primer cobro sin prueba da exactamente un mes", () => {
-    expect(periodEndAfterPayment(now, now)).toEqual(new Date("2027-01-16T12:00:00Z"));
-  });
-  it("al fin de la prueba suma un mes desde ese día", () => {
-    expect(periodEndAfterPayment(days(1), now)).toEqual(new Date("2027-01-17T12:00:00Z"));
-  });
-  it("si se cobra tarde, el mes cuenta desde el cobro", () => {
-    expect(periodEndAfterPayment(days(-5), now)).toEqual(new Date("2027-01-16T12:00:00Z"));
-  });
-});
 
 describe("acceso al panel", () => {
   it("cancelada con mes pagado: sigue andando hasta el vencimiento", () => {
@@ -67,7 +43,7 @@ describe("destacados", () => {
   });
 });
 
-describe("cambio de plan solo al vencer lo pagado", () => {
+describe("el plan renovado rige al vencer lo pagado", () => {
   const now = new Date("2027-01-10T12:00:00Z");
   const end = new Date("2027-01-30T12:00:00Z");
   const base = { trialEndsAt: null, currentPeriodEnd: end };
@@ -95,5 +71,28 @@ describe("sumar meses", () => {
   it("los días comunes no cambian", () => {
     expect(addMonths(new Date("2027-03-15T12:00:00Z"), 1).toISOString()).toBe("2027-04-15T12:00:00.000Z");
     expect(addMonths(new Date("2027-11-30T12:00:00Z"), 3).toISOString()).toBe("2028-02-29T12:00:00.000Z");
+  });
+});
+
+describe("renovar el plan (sin cobro automático)", () => {
+  const now = new Date("2027-01-20T12:00:00Z");
+  const at = (d: string) => new Date(`${d}T12:00:00Z`);
+  it("con el mes pagado lejos de vencer, todavía no se renueva", () => {
+    const r = renewalState({ status: "active", trialEndsAt: null, currentPeriodEnd: at("2027-02-10") }, now);
+    expect(r.canPay).toBe(false);
+    expect(r.opensAt?.toISOString()).toBe("2027-02-03T12:00:00.000Z");
+  });
+  it("en los últimos 7 días aparece el aviso y se puede pagar", () => {
+    const r = renewalState({ status: "active", trialEndsAt: null, currentPeriodEnd: at("2027-01-25") }, now);
+    expect(r).toMatchObject({ canPay: true, dueSoon: true, expired: false });
+  });
+  it("vencido, se puede pagar", () => {
+    expect(renewalState({ status: "active", trialEndsAt: null, currentPeriodEnd: at("2027-01-10") }, now)).toMatchObject({ canPay: true, expired: true });
+  });
+  it("en la prueba se puede pagar cuando quiera", () => {
+    expect(renewalState({ status: "trialing", trialEndsAt: at("2027-01-30"), currentPeriodEnd: null }, now)).toMatchObject({ canPay: true, dueSoon: false });
+  });
+  it("suspendido por el admin, no", () => {
+    expect(renewalState({ status: "suspended", trialEndsAt: null, currentPeriodEnd: null }, now).canPay).toBe(false);
   });
 });
