@@ -27,6 +27,8 @@ export const users = mysqlTable("users", {
   name: varchar("name", { length: 120 }).notNull(),
   email: varchar("email", { length: 190 }).notNull().unique(),
   phone: varchar("phone", { length: 40 }),
+  /** Provincia donde está ubicado el cliente (slug de lib/provinces). */
+  province: varchar("province", { length: 60 }),
   passwordHash: varchar("password_hash", { length: 100 }).notNull(),
   /** CÃ³digo fijo y Ãºnico del QR personal. No contiene datos personales. */
   qrCode: varchar("qr_code", { length: 16 }).notNull().unique(),
@@ -85,6 +87,8 @@ export const businesses = mysqlTable("businesses", {
   logoPath: varchar("logo_path", { length: 200 }),
   primaryColor: varchar("primary_color", { length: 7 }).notNull().default("#7c3aed"),
   address: varchar("address", { length: 200 }),
+  /** Provincia del negocio (slug de lib/provinces). */
+  province: varchar("province", { length: 60 }),
   phone: varchar("phone", { length: 40 }),
   instagram: varchar("instagram", { length: 80 }),
   /** Si aparece en "Explorar negocios" de la billetera. */

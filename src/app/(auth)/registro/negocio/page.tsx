@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { getUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
+import { PROVINCES } from "@/lib/provinces";
 import { fmtMoney } from "@/lib/utils";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { registerBusinessAction } from "../../actions";
@@ -41,6 +42,18 @@ export default async function RegisterBusinessPage() {
             {cats.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Provincia" name="province">
+          <select id="province" name="province" className="input" defaultValue="" required>
+            <option value="" disabled>
+              Elegí tu provincia
+            </option>
+            {PROVINCES.map((p) => (
+              <option key={p.slug} value={p.slug}>
+                {p.name}
               </option>
             ))}
           </select>

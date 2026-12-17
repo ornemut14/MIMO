@@ -13,7 +13,7 @@ type Step = { kind: "email" } | { kind: "login"; firstName?: string } | { kind: 
  * Ingreso simple en un solo lugar: primero el email; si ya tiene cuenta pide la contraseña,
  * si es nueva pide nombre y contraseña y listo. Sin elegir entre "ingresar" o "registrarse".
  */
-export function ClientAuth({ next }: { next: string }) {
+export function ClientAuth({ next, admin = false }: { next: string; admin?: boolean }) {
   const [step, setStep] = useState<Step>({ kind: "email" });
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -27,6 +27,10 @@ export function ClientAuth({ next }: { next: string }) {
     start(async () => {
       const r = await checkEmailAction(value);
       if (!r.ok) return setError(r.error);
+      if (admin && !r.exists) {
+        setStep({ kind: "email" });
+        return setError("No encontramos una cuenta de administración con ese email.");
+      }
       setEmail(value.toLowerCase());
       setStep(r.exists ? { kind: "login", firstName: r.firstName } : { kind: "register" });
     });
@@ -35,8 +39,12 @@ export function ClientAuth({ next }: { next: string }) {
   if (step.kind === "email")
     return (
       <>
-        <h1 className="font-display text-4xl">Entrá a tu cuenta</h1>
-        <p className="mt-2 mb-8 text-stone-500">Con tu email. Si es tu primera vez, la creamos en un paso.</p>
+        <h1 className="font-display text-4xl">{admin ? "Acceso administrador" : "Entrá a tu cuenta"}</h1>
+        <p className="mt-2 mb-8 text-stone-500">
+          {admin
+            ? "Iniciá sesión con tu cuenta de administración."
+            : "Con tu email. Si es tu primera vez, la creamos en un paso."}
+        </p>
         <form onSubmit={submitEmail} noValidate>
           <label htmlFor="email" className="label">
             Tu email
@@ -59,12 +67,20 @@ export function ClientAuth({ next }: { next: string }) {
             {pending && <Loader2 className="size-4 animate-spin" />} Continuar
           </button>
         </form>
-        <p className="mt-8 text-center text-sm text-stone-600">
-          ¿Tenés un negocio?{" "}
-          <Link href="/registro/negocio" className="font-semibold text-brand-700 hover:underline">
-            Registralo acá
-          </Link>
-        </p>
+        {admin ? (
+          <p className="mt-8 text-center text-sm text-stone-600">
+            <Link href="/ingresar" className="font-semibold text-brand-700 hover:underline">
+              Soy cliente: entrar o crear cuenta
+            </Link>
+          </p>
+        ) : (
+          <p className="mt-8 text-center text-sm text-stone-600">
+            ¿Tenés un negocio?{" "}
+            <Link href="/registro/negocio" className="font-semibold text-brand-700 hover:underline">
+              Registralo acá
+            </Link>
+          </p>
+        )}
       </>
     );
 

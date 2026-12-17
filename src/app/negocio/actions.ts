@@ -21,6 +21,7 @@ import { addStamps, LoyaltyError, redeemReward, type AddStampsResult } from "@/l
 import { validateMilestones } from "@/lib/stamps";
 import { deleteUpload, saveImage, UploadError } from "@/lib/uploads";
 import { normalizeQrCode } from "@/lib/utils";
+import { isProvinceSlug } from "@/lib/provinces";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -220,6 +221,7 @@ export async function updateBusinessAction(_: FormState, data: FormData): Promis
     .object({
       name: z.string().trim().min(2, "Escribí el nombre.").max(120),
       categoryId: z.coerce.number().int().positive("Elegí un rubro."),
+      province: z.string().refine(isProvinceSlug, "Elegí tu provincia."),
       description: z.string().trim().max(1000).optional(),
       address: z.string().trim().max(200).optional(),
       phone: z.string().trim().max(40).optional(),
@@ -246,6 +248,7 @@ export async function updateBusinessAction(_: FormState, data: FormData): Promis
     .set({
       name: d.name,
       categoryId: d.categoryId,
+      province: d.province,
       description: d.description || null,
       address: d.address || null,
       phone: d.phone || null,

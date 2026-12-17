@@ -1,17 +1,28 @@
 import Link from "next/link";
 import { Crown, Gift, MapPin, Store } from "lucide-react";
 import { logoUrl } from "@/lib/views";
+import { provinceName } from "@/lib/provinces";
 import { BusinessTile, type BusinessTileData } from "./business-tile";
 import { Empty } from "./ui";
 
 type Item = BusinessTileData & { id: number };
 
 /** Lo que ve el cliente al explorar: arriba los Destacados de la semana, abajo el resto. */
-export function BusinessDirectory({ featured, others, filtering }: { featured: Item[]; others: Item[]; filtering: boolean }) {
+export function BusinessDirectory({
+  featured,
+  others,
+  filtering,
+  emptyMessage,
+}: {
+  featured: Item[];
+  others: Item[];
+  filtering: boolean;
+  emptyMessage?: string;
+}) {
   if (!featured.length && !others.length)
     return (
       <Empty icon={<Store className="size-8" />} title="No encontramos negocios">
-        {filtering ? "Probá con otro nombre o rubro." : "Pronto vas a ver acá los negocios adheridos."}
+        {emptyMessage ?? (filtering ? "Probá con otro nombre o rubro." : "Pronto vas a ver acá los negocios adheridos.")}
       </Empty>
     );
 
@@ -75,6 +86,7 @@ function FeaturedTile({ b }: { b: Item }) {
         <p className="font-display text-3xl leading-tight group-hover:text-gold">{b.name}</p>
         <p className="mt-1 truncate text-sm text-cream/70">
           {b.category}
+          {b.province && <> · {provinceName(b.province)}</>}
           {b.address && (
             <>
               {" · "}

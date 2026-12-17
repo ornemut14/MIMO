@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
-import { APP_NAME } from "@/lib/config";
+import { APP_NAME, APP_SLOGAN } from "@/lib/config";
 import { PwaRegister } from "@/components/pwa";
 import "./globals.css";
 
@@ -8,9 +8,8 @@ const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const display = Instrument_Serif({ variable: "--font-display", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: { default: `${APP_NAME} · Tarjetas de fidelización digitales`, template: `%s · ${APP_NAME}` },
-  description:
-    "Tarjetas de sellos digitales para peluquerías, manicuras, centros de estética y profesionales. Tus clientes juntan sellos y premios desde el celular.",
+  title: { default: `${APP_NAME} · ${APP_SLOGAN}`, template: `%s · ${APP_NAME}` },
+  description: `${APP_SLOGAN} Cercano, simpático y memorable. Tarjetas de sellos digitales para peluquerías, manicuras, centros de estética y profesionales. Tus clientes juntan sellos y premios desde el celular.`,
   applicationName: APP_NAME,
   appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
   formatDetection: { telephone: false },

@@ -7,6 +7,7 @@ import { businesses, cards, categories, programRewards, programs, subscriptions 
 import { getUser } from "@/lib/auth";
 import { subscriptionAccess } from "@/lib/subscription";
 import { logoUrl } from "@/lib/views";
+import { provinceName } from "@/lib/provinces";
 import { StampCard } from "@/components/stamp-card";
 import { ButtonLink, Notice } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
@@ -62,7 +63,12 @@ export default async function BusinessPublicPage({ params, searchParams }: PageP
           </span>
         )}
         <h1 className="mt-5 font-display text-5xl">{b.name}</h1>
-        {category && <p className="mt-1 text-stone-500">{category}</p>}
+        {category && (
+          <p className="mt-1 text-stone-500">
+            {category}
+            {b.province && <> · {provinceName(b.province)}</>}
+          </p>
+        )}
         {b.description && <p className="mt-4 max-w-xl text-stone-600">{b.description}</p>}
         <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-stone-600">
           {b.address && (

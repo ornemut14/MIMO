@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { BarChart3, Gift, QrCode, Smartphone, Sparkles, Users } from "lucide-react";
-import { APP_NAME } from "@/lib/config";
+import { APP_NAME, clientAppUrl } from "@/lib/config";
 import { getSettings } from "@/lib/settings";
 import { listCategories } from "@/lib/directory";
 import { fmtMoney } from "@/lib/utils";
 import { PLANS, PLAN_IDS } from "@/lib/plans";
+import { qrPng, qrSvg } from "@/lib/qr";
 import { Hero } from "@/components/landing/hero";
+import { LandingRoles } from "@/components/landing/roles";
 import { ScrollStory } from "@/components/landing/scroll-story";
 import { Cinematic } from "@/components/landing/cinematic";
 import { SpotlightCard } from "@/components/landing/spotlight";
@@ -14,7 +16,12 @@ import { Reveal, WordsReveal } from "@/components/landing/reveal";
 const FALLBACK_CATS = ["Peluquería", "Uñas", "Estética", "Barbería", "Pestañas", "Cejas", "Spa", "Maquillaje"];
 
 export default async function Landing() {
-  const [{ prices, trialDays }, cats] = await Promise.all([getSettings(), listCategories()]);
+  const [{ prices, trialDays }, cats, clientQrSvg, clientQrPng] = await Promise.all([
+    getSettings(),
+    listCategories(),
+    qrSvg(clientAppUrl),
+    qrPng(clientAppUrl, { dark: "#120d0a" }),
+  ]);
   const rubros = cats.length ? cats.map((c) => c.name) : FALLBACK_CATS;
 
   return (
@@ -32,6 +39,8 @@ export default async function Landing() {
           ))}
         </div>
       </section>
+
+      <LandingRoles trialDays={trialDays} appUrl={clientAppUrl} qrSvg={clientQrSvg} qrPng={clientQrPng} />
 
       <ScrollStory />
 
@@ -205,7 +214,7 @@ export default async function Landing() {
                 href="/ingresar"
                 className="rounded-full border border-lux-text/30 px-9 py-4 text-[12px] font-semibold uppercase tracking-[0.22em] text-lux-text transition hover:border-lux-text"
               >
-                Soy clienta
+                Soy cliente · entrar o crear cuenta
               </Link>
             </div>
           </Reveal>
@@ -216,6 +225,7 @@ export default async function Landing() {
             <nav className="flex flex-wrap justify-center gap-x-7 gap-y-2">
               <Link href="/negocios" className="hover:text-lux-text">Negocios</Link>
               <Link href="/registro/negocio" className="hover:text-lux-text">Registrar mi negocio</Link>
+              <Link href="/ingresar?next=/admin" className="hover:text-lux-text">Admin</Link>
               <Link href="/terminos" className="hover:text-lux-text">Términos</Link>
               <Link href="/privacidad" className="hover:text-lux-text">Privacidad</Link>
             </nav>

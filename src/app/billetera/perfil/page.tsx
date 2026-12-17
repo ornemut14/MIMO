@@ -4,6 +4,7 @@ import { LogOut, Store } from "lucide-react";
 import { getMembership, requireUser } from "@/lib/auth";
 import { formatQrCode } from "@/lib/utils";
 import { getSettings } from "@/lib/settings";
+import { PROVINCES } from "@/lib/provinces";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { Badge, Card } from "@/components/ui";
 import { InstallButton } from "@/components/pwa";
@@ -37,6 +38,16 @@ export default async function ProfilePage() {
           </Field>
           <Field label="Celular" name="phone">
             <input id="phone" name="phone" type="tel" defaultValue={user.phone ?? ""} className="input" />
+          </Field>
+          <Field label="Provincia" name="province" hint="Te mostramos los negocios de tu provincia en Explorar.">
+            <select id="province" name="province" defaultValue={user.province ?? ""} className="input">
+              <option value="">Sin definir</option>
+              {PROVINCES.map((p) => (
+                <option key={p.slug} value={p.slug}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
           </Field>
           <SubmitButton pendingText="Guardando…">Guardar</SubmitButton>
         </ActionForm>

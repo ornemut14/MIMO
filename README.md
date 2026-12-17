@@ -1,4 +1,6 @@
-# Tarjetero
+# MIMO
+
+**Un mimo para tu bolsillo.** Cercano, simpático y memorable.
 
 Tarjetas de fidelización digitales para peluquerías, barberías, uñas, estética, pestañas, masajes y otros negocios de belleza.
 

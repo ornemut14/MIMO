@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { Sun } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { qrSvg } from "@/lib/qr";
+import { qrPng, qrSvg } from "@/lib/qr";
 import { clientQrUrl } from "@/lib/config";
 import { formatQrCode } from "@/lib/utils";
+import { QrDownloadLinks } from "@/components/qr-download";
 
 export const metadata: Metadata = { title: "Mi QR" };
 
 export default async function MyQrPage() {
   const user = await requireUser("/billetera/qr");
-  const svg = await qrSvg(clientQrUrl(user.qrCode));
+  const url = clientQrUrl(user.qrCode);
+  const [svg, png] = await Promise.all([qrSvg(url), qrPng(url)]);
   return (
     <div className="mx-auto flex max-w-sm flex-col items-center pt-2 text-center">
       <h1 className="font-display text-4xl">Mi QR</h1>
@@ -25,6 +27,8 @@ export default async function MyQrPage() {
       <p className="mt-6 flex items-center gap-2 text-sm text-stone-500">
         <Sun className="size-4" /> Subí el brillo de la pantalla para que lo lean más rápido.
       </p>
+
+      <QrDownloadLinks svg={svg} png={png} filename={`qr-${user.qrCode}`} className="mt-4 justify-center" />
     </div>
   );
 }

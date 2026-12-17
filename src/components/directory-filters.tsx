@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Search, X } from "lucide-react";
+import { MapPin, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Buscador y filtro por rubro (formulario GET: funciona sin JavaScript). */
@@ -8,24 +8,33 @@ export function DirectoryFilters({
   q,
   category,
   categories,
+  province,
+  provinces,
 }: {
   action: string;
   q?: string;
   category?: string;
   categories: { slug: string; name: string }[];
+  province?: string;
+  provinces?: readonly { slug: string; name: string }[];
 }) {
   const href = (slug?: string, withoutQuery = false) => {
     const p = new URLSearchParams();
     if (q && !withoutQuery) p.set("q", q);
     if (slug) p.set("rubro", slug);
+    if (province) p.set("provincia", province);
     const s = p.toString();
     return s ? `${action}?${s}` : action;
   };
+  const provinceLabel = provinces?.find((p) => p.slug === province)?.name;
+  const categoryLabel = categories.find((c) => c.slug === category)?.name;
+  const filtering = !!(q || category || province);
   return (
     <div className="space-y-3">
       <form action={action} role="search" className="relative flex items-center">
         <Search className="pointer-events-none absolute left-4 size-5 text-stone-400" />
         {category && <input type="hidden" name="rubro" value={category} />}
+        {province && <input type="hidden" name="provincia" value={province} />}
         <input
           type="search"
           name="q"
@@ -47,15 +56,39 @@ export function DirectoryFilters({
           Buscar
         </button>
       </form>
-      {(q || category) && (
+
+      {provinces && provinces.length > 0 && (
+        <form action={action} className="flex flex-wrap items-center gap-2">
+          {q && <input type="hidden" name="q" value={q} />}
+          {category && <input type="hidden" name="rubro" value={category} />}
+          <label htmlFor="filter-province" className="inline-flex items-center gap-1.5 text-sm text-stone-600">
+            <MapPin className="size-4" /> Provincia
+          </label>
+          <select id="filter-province" name="provincia" defaultValue={province ?? ""} className="input h-10 w-auto max-w-full py-0 pr-8 text-sm">
+            <option value="">Todas las provincias</option>
+            {provinces.map((p) => (
+              <option key={p.slug} value={p.slug}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="h-10 rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:bg-stone-50">
+            Filtrar
+          </button>
+        </form>
+      )}
+
+      {filtering && (
         <p className="text-sm text-stone-500">
           {q ? (
             <>
               Resultados para <b className="text-stone-800">«{q}»</b>
-              {category && <> en {categories.find((c) => c.slug === category)?.name ?? "este rubro"}</>}
+              {category && <> en {categoryLabel ?? "este rubro"}</>}
             </>
+          ) : category ? (
+            <>Mostrando {categoryLabel ?? "este rubro"}</>
           ) : (
-            <>Mostrando {categories.find((c) => c.slug === category)?.name ?? "este rubro"}</>
+            <>Mostrando negocios de {provinceLabel ?? "esta provincia"}</>
           )}
           {" · "}
           <Link href={action} className="font-medium text-brand-700 underline-offset-2 hover:underline">

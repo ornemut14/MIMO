@@ -6,7 +6,7 @@ import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import { cn } from "@/lib/utils";
 
 /** Barra superior: transparente sobre el hero y con vidrio oscuro al bajar. */
-export function LandingNav({ appName, loggedIn }: { appName: string; loggedIn: boolean }) {
+export function LandingNav({ appName, slogan, loggedIn }: { appName: string; slogan: string; loggedIn: boolean }) {
   const { scrollY } = useScroll();
   const [solid, setSolid] = useState(false);
   useMotionValueEvent(scrollY, "change", (y) => setSolid(y > 40));
@@ -23,8 +23,8 @@ export function LandingNav({ appName, loggedIn }: { appName: string; loggedIn: b
     >
       <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-5 sm:px-8">
         <Link href="/" className="group leading-none">
-          <span className="block font-display text-xl uppercase tracking-[0.16em] sm:text-2xl sm:tracking-[0.18em] text-lux-text">{appName}</span>
-          <span className="mt-1 hidden text-[9px] sm:block uppercase tracking-[0.45em] text-lux-muted">Fidelización digital</span>
+          <span className="block font-display text-xl uppercase tracking-[0.16em] text-lux-text sm:text-2xl sm:tracking-[0.18em]">{appName}</span>
+          <span className="mt-1 hidden text-[9px] uppercase tracking-[0.28em] text-lux-muted sm:block">{slogan}</span>
         </Link>
 
         <nav className="hidden items-center gap-9 text-[11px] font-medium uppercase tracking-[0.25em] text-lux-text/70 lg:flex">
@@ -45,13 +45,19 @@ export function LandingNav({ appName, loggedIn }: { appName: string; loggedIn: b
           ) : (
             <>
               <Link href="/ingresar" className="px-2 text-[11px] font-medium uppercase tracking-[0.2em] text-lux-text/75 transition hover:text-lux-text">
-                Ingresar
+                Soy cliente
+              </Link>
+              <Link
+                href="/ingresar?next=/admin"
+                className="hidden px-2 text-[11px] font-medium uppercase tracking-[0.2em] text-lux-text/50 transition hover:text-lux-text sm:inline"
+              >
+                Admin
               </Link>
               <Link
                 href="/registro/negocio"
                 className="whitespace-nowrap rounded-full border border-lux-text/30 px-4 py-2.5 sm:px-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-lux-text transition hover:border-lux-accent hover:bg-lux-accent hover:text-lux-bg"
               >
-                Probar gratis
+                Soy negocio
               </Link>
             </>
           )}

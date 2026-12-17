@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Gift, MapPin } from "lucide-react";
 import { logoUrl } from "@/lib/views";
+import { provinceName } from "@/lib/provinces";
 
 export type BusinessTileData = {
   slug: string;
@@ -8,6 +9,7 @@ export type BusinessTileData = {
   logoPath: string | null;
   primaryColor: string;
   address: string | null;
+  province: string | null;
   category: string | null;
   firstReward: string | null;
 };
@@ -34,6 +36,7 @@ export function BusinessTile({ b }: { b: BusinessTileData }) {
         <span className="block truncate font-semibold group-hover:text-brand-700">{b.name}</span>
         <span className="block truncate text-sm text-stone-500">
           {b.category}
+          {b.province && <> · {provinceName(b.province)}</>}
           {b.address && (
             <>
               {" · "}

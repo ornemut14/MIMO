@@ -8,7 +8,7 @@ import { weeklyOrder } from "./plans";
  * Negocios visibles en "Explorar": públicos, con suscripción vigente y algún programa activo.
  * Separa los del plan Destacado (con el pago al día), que van arriba y rotan de orden cada semana.
  */
-export async function listPublicBusinesses(opts: { q?: string; category?: string } = {}) {
+export async function listPublicBusinesses(opts: { q?: string; category?: string; province?: string } = {}) {
   const now = new Date();
   const grace = new Date(now.getTime() - 3 * 86_400_000);
   const paidUp = sql`((${subscriptions.status} = 'active' and (${subscriptions.currentPeriodEnd} is null or ${subscriptions.currentPeriodEnd} > ${grace}))
@@ -21,6 +21,7 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
       logoPath: businesses.logoPath,
       primaryColor: businesses.primaryColor,
       address: businesses.address,
+      province: businesses.province,
       category: categories.name,
       featured: sql<number>`(${subscriptions.plan} = 'featured' and ${paidUp})`,
       categorySlug: categories.slug,
@@ -43,6 +44,7 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
         )`,
         opts.q ? like(businesses.name, `%${opts.q.replace(/[%_]/g, "")}%`) : undefined,
         opts.category ? eq(categories.slug, opts.category) : undefined,
+        opts.province ? eq(businesses.province, opts.province) : undefined,
       ),
     )
     .orderBy(sql`${subscriptions.plan} = 'featured' desc`, asc(businesses.name))

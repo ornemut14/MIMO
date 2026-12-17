@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { StampCard } from "@/components/stamp-card";
+import { APP_SLOGAN } from "@/lib/config";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -60,7 +61,7 @@ export function Hero({ trialDays }: { trialDays: number }) {
             transition={{ duration: 0.8, delay: 0.2, ease: EASE }}
             className="eyebrow flex items-center gap-3"
           >
-            <span className="h-px w-10 bg-lux-accent" /> Peluquerías · Uñas · Estética
+            <span className="h-px w-10 bg-lux-accent" /> {APP_SLOGAN}
           </motion.p>
 
           <h1 className="mt-7 font-display uppercase leading-[0.92] text-lux-text">
@@ -111,10 +112,10 @@ export function Hero({ trialDays }: { trialDays: number }) {
               <span className="transition group-hover:translate-x-1">→</span>
             </Link>
             <Link
-              href="/ingresar"
+              href="/registro/negocio"
               className="rounded-full border border-lux-text/30 px-7 py-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-lux-text transition hover:border-lux-text"
             >
-              Soy clienta
+              Soy cliente
             </Link>
           </motion.div>
           <motion.p

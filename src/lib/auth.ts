@@ -61,6 +61,7 @@ export type SessionUser = {
   name: string;
   email: string;
   phone: string | null;
+  province: string | null;
   qrCode: string;
   isSuperadmin: boolean;
   emailVerified: boolean;
@@ -76,6 +77,7 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
       name: users.name,
       email: users.email,
       phone: users.phone,
+      province: users.province,
       qrCode: users.qrCode,
       isSuperadmin: users.isSuperadmin,
       emailVerifiedAt: users.emailVerifiedAt,

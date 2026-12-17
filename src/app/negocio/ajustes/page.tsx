@@ -6,8 +6,10 @@ import { db } from "@/db";
 import { businessMembers, categories, users } from "@/db/schema";
 import { requireBusiness } from "@/lib/auth";
 import { businessUrl } from "@/lib/config";
-import { qrSvg } from "@/lib/qr";
+import { qrPng, qrSvg } from "@/lib/qr";
 import { logoUrl } from "@/lib/views";
+import { QrDownloadLinks } from "@/components/qr-download";
+import { PROVINCES } from "@/lib/provinces";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { CopyButton, ShareButton } from "@/components/copy-button";
 import { Badge, Card, PageHeader } from "@/components/ui";
@@ -20,9 +22,10 @@ export default async function SettingsPage() {
   const { business, role, access, user } = await requireBusiness();
   const isOwner = role === "owner";
   const url = businessUrl(business.slug);
-  const [cats, svg, team] = await Promise.all([
+  const [cats, svg, png, team] = await Promise.all([
     db.select().from(categories).orderBy(asc(categories.sort)),
     qrSvg(url),
+    qrPng(url),
     db
       .select({ id: users.id, name: users.name, email: users.email, role: businessMembers.role })
       .from(businessMembers)
@@ -54,13 +57,7 @@ export default async function SettingsPage() {
             <div className="flex flex-wrap gap-2">
               <CopyButton text={url} />
               <ShareButton url={url} title={`Sumate a la tarjeta de ${business.name}`} />
-              <a
-                href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
-                download={`qr-${business.slug}.svg`}
-                className="inline-flex h-10 items-center rounded-xl px-3.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"
-              >
-                Descargar QR
-              </a>
+              <QrDownloadLinks svg={svg} png={png} filename={`qr-${business.slug}`} />
             </div>
           </div>
         </div>
@@ -100,6 +97,18 @@ export default async function SettingsPage() {
                   {cats.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Provincia" name="province">
+                <select id="province" name="province" defaultValue={business.province ?? ""} className="input" required>
+                  <option value="" disabled>
+                    Elegí tu provincia
+                  </option>
+                  {PROVINCES.map((p) => (
+                    <option key={p.slug} value={p.slug}>
+                      {p.name}
                     </option>
                   ))}
                 </select>

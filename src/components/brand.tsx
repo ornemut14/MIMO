@@ -1,20 +1,17 @@
 import Link from "next/link";
-import { Star } from "lucide-react";
 import { APP_NAME } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
+/** Logo oficial de MIMO (public/mimo-logo.jpg). */
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex size-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-brand-800 to-brand-900 shadow-sm",
-        className,
-      )}
-    >
-      <span className="flex size-[58%] items-center justify-center rounded-full bg-gold ring-2 ring-brand-200">
-        <Star className="size-[55%] fill-brand-900 text-brand-900" />
-      </span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/mimo-logo.jpg"
+      alt=""
+      aria-hidden
+      className={cn("size-10 shrink-0 rounded-[12px] object-cover shadow-sm ring-1 ring-brand-200/70", className)}
+    />
   );
 }
 

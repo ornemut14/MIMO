@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
-import { APP_NAME } from "@/lib/config";
+import { APP_NAME, APP_SLOGAN } from "@/lib/config";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: `${APP_NAME} · Tarjetas de fidelización`,
+    name: `${APP_NAME} · ${APP_SLOGAN}`,
     short_name: APP_NAME,
-    description: "Tus tarjetas de sellos y premios de todos tus negocios favoritos, en un solo lugar.",
+    description: `${APP_SLOGAN} Cercano, simpático y memorable. Tus tarjetas de sellos y premios de todos tus negocios favoritos, en un solo lugar.`,
     start_url: "/inicio",
     scope: "/",
     display: "standalone",
@@ -15,9 +15,9 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#f7f1ea",
     lang: "es-AR",
     icons: [
-      { src: "/pwa-icon/192", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/pwa-icon/512", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/pwa-icon/512?maskable=1", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
       { name: "Mi QR", url: "/billetera/qr" },

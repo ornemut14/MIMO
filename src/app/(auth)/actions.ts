@@ -23,6 +23,7 @@ import { sendMail } from "@/lib/mail";
 import { clientIp, tooMany } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { addDays, slugify } from "@/lib/utils";
+import { isProvinceSlug } from "@/lib/provinces";
 
 const email = z.string().trim().toLowerCase().pipe(z.email("Ingresá un email válido."));
 const password = z.string().min(8, "Usá al menos 8 caracteres.").max(100);
@@ -136,11 +137,11 @@ async function uniqueSlug(base: string) {
 }
 
 /** Crea el negocio, lo vincula al usuario como dueño y arranca la prueba gratis. */
-async function createBusinessFor(userId: number, businessName: string, categoryId: number) {
+async function createBusinessFor(userId: number, businessName: string, categoryId: number, province: string) {
   const { trialDays, prices } = await getSettings();
   const slug = await uniqueSlug(businessName);
   await db.transaction(async (tx) => {
-    const [res] = await tx.insert(businesses).values({ name: businessName, slug, categoryId, primaryColor: "#8b5e45" });
+    const [res] = await tx.insert(businesses).values({ name: businessName, slug, categoryId, province, primaryColor: "#8b5e45" });
     await tx.insert(businessMembers).values({ businessId: res.insertId, userId, role: "owner" });
     await tx.insert(subscriptions).values({
       businessId: res.insertId,
@@ -155,6 +156,7 @@ async function createBusinessFor(userId: number, businessName: string, categoryI
 const businessFields = {
   businessName: z.string().trim().min(2, "Escribí el nombre del negocio.").max(120),
   categoryId: z.coerce.number({ error: "Elegí un rubro." }).int().positive("Elegí un rubro."),
+  province: z.string().refine(isProvinceSlug, "Elegí tu provincia."),
 };
 
 export async function registerBusinessAction(_: FormState, data: FormData): Promise<FormState> {
@@ -168,7 +170,7 @@ export async function registerBusinessAction(_: FormState, data: FormData): Prom
     const [existing] = await db.select().from(businessMembers).where(eq(businessMembers.userId, current.id)).limit(1);
     if (existing) redirect("/negocio");
     if (!(await validCategory(parsed.data.categoryId))) return fail("Elegí un rubro.", { categoryId: ["Elegí un rubro."] });
-    await createBusinessFor(current.id, parsed.data.businessName, parsed.data.categoryId);
+    await createBusinessFor(current.id, parsed.data.businessName, parsed.data.categoryId, parsed.data.province);
     redirect("/negocio?bienvenida=1");
   }
 
@@ -184,7 +186,7 @@ export async function registerBusinessAction(_: FormState, data: FormData): Prom
 
   const id = await insertUser(parsed.data);
   if (!id) return fail("Ya hay una cuenta con ese email.");
-  await createBusinessFor(id, parsed.data.businessName, parsed.data.categoryId);
+  await createBusinessFor(id, parsed.data.businessName, parsed.data.categoryId, parsed.data.province);
   await sendVerification(id, parsed.data.email, parsed.data.name);
   await createSession(id);
   redirect("/negocio?bienvenida=1");
