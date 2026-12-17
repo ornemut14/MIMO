@@ -7,7 +7,6 @@ import { z } from "zod";
 import { db } from "@/db";
 import {
   businessCustomers,
-  businessMembers,
   businesses,
   programRewards,
   programs,
@@ -263,28 +262,3 @@ export async function updateBusinessAction(_: FormState, data: FormData): Promis
   return { ok: true, message: "Cambios guardados." };
 }
 
-// ---------------------------------------------------------------------------
-// Equipo
-// ---------------------------------------------------------------------------
-
-export async function addStaffAction(_: FormState, data: FormData): Promise<FormState> {
-  const { business } = await requireBusiness({ ownerOnly: true });
-  const email = String(data.get("email") ?? "").trim().toLowerCase();
-  if (!z.email().safeParse(email).success) return fail("Escribí un email válido.", { email: ["Escribí un email válido."] });
-  const [u] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-  if (!u) return fail("Esa persona tiene que crear su cuenta primero (gratis, como cliente). Después la sumás acá.");
-  const [other] = await db.select().from(businessMembers).where(eq(businessMembers.userId, u.id)).limit(1);
-  if (other) return fail(other.businessId === business.id ? "Ya es parte de tu equipo." : "Esa cuenta ya pertenece a otro negocio.");
-  await db.insert(businessMembers).values({ businessId: business.id, userId: u.id, role: "staff" });
-  refresh();
-  return { ok: true, message: "Listo: ya puede escanear y cargar sellos." };
-}
-
-export async function removeStaffAction(userId: number) {
-  const { business, user } = await requireBusiness({ ownerOnly: true });
-  if (userId === user.id) return;
-  await db
-    .delete(businessMembers)
-    .where(and(eq(businessMembers.businessId, business.id), eq(businessMembers.userId, userId), eq(businessMembers.role, "staff")));
-  refresh();
-}

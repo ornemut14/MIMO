@@ -103,14 +103,14 @@ export async function requireSuperadmin() {
   return user;
 }
 
-/** Negocio del usuario actual (dueño o empleado), con el estado de la suscripción. */
+/** Negocio del que el usuario es dueño, con el estado de la suscripción. (No hay rol de empleado.) */
 export const getMembership = cache(async (userId: number) => {
   const [row] = await db
     .select({ business: businesses, role: businessMembers.role, subscription: subscriptions })
     .from(businessMembers)
     .innerJoin(businesses, eq(businesses.id, businessMembers.businessId))
     .leftJoin(subscriptions, eq(subscriptions.businessId, businesses.id))
-    .where(eq(businessMembers.userId, userId))
+    .where(and(eq(businessMembers.userId, userId), eq(businessMembers.role, "owner")))
     .orderBy(businessMembers.createdAt)
     .limit(1);
   if (!row) return null;

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { asc, eq } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { ChevronRight, CreditCard } from "lucide-react";
 import { db } from "@/db";
-import { businessMembers, categories, users } from "@/db/schema";
+import { categories } from "@/db/schema";
 import { requireBusiness } from "@/lib/auth";
 import { businessUrl } from "@/lib/config";
 import { qrPng, qrSvg } from "@/lib/qr";
@@ -13,25 +13,15 @@ import { PROVINCES } from "@/lib/provinces";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { CopyButton, ShareButton } from "@/components/copy-button";
 import { Badge, Card, PageHeader } from "@/components/ui";
-import { RemoveStaffButton } from "@/components/remove-staff";
-import { addStaffAction, updateBusinessAction } from "../actions";
+import { updateBusinessAction } from "../actions";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
 export default async function SettingsPage() {
-  const { business, role, access, user } = await requireBusiness();
+  const { business, role, access } = await requireBusiness();
   const isOwner = role === "owner";
   const url = businessUrl(business.slug);
-  const [cats, svg, png, team] = await Promise.all([
-    db.select().from(categories).orderBy(asc(categories.sort)),
-    qrSvg(url),
-    qrPng(url),
-    db
-      .select({ id: users.id, name: users.name, email: users.email, role: businessMembers.role })
-      .from(businessMembers)
-      .innerJoin(users, eq(users.id, businessMembers.userId))
-      .where(eq(businessMembers.businessId, business.id)),
-  ]);
+  const [cats, svg, png] = await Promise.all([db.select().from(categories).orderBy(asc(categories.sort)), qrSvg(url), qrPng(url)]);
   const logo = logoUrl(business.logoPath);
 
   return (
@@ -138,34 +128,6 @@ export default async function SettingsPage() {
         </ActionForm>
       </Card>
 
-      <Card>
-        <h2 className="font-display text-2xl">Equipo</h2>
-        <p className="mt-1 mb-4 text-sm text-stone-500">Las personas de tu equipo pueden escanear, cargar sellos y entregar premios.</p>
-        <ul className="divide-y divide-stone-100">
-          {team.map((m) => (
-            <li key={m.id} className="flex items-center gap-3 py-3">
-              <span className="flex size-9 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700">{m.name.slice(0, 1)}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">
-                  {m.name} {m.id === user.id && <span className="text-stone-400">(vos)</span>}
-                </span>
-                <span className="block truncate text-xs text-stone-500">{m.email}</span>
-              </span>
-              <Badge tone={m.role === "owner" ? "info" : "muted"}>{m.role === "owner" ? "Dueño" : "Equipo"}</Badge>
-              {isOwner && m.role === "staff" && <RemoveStaffButton id={m.id} />}
-            </li>
-          ))}
-        </ul>
-        {isOwner && (
-          <ActionForm action={addStaffAction} resetOnSuccess className="mt-4">
-            <div className="flex gap-2">
-              <input name="email" type="email" placeholder="Email de la persona" className="input flex-1" aria-label="Email de la persona" />
-              <SubmitButton variant="secondary">Sumar</SubmitButton>
-            </div>
-            <p className="mt-2 text-xs text-stone-500">Tiene que tener una cuenta creada (es gratis).</p>
-          </ActionForm>
-        )}
-      </Card>
     </div>
   );
 }

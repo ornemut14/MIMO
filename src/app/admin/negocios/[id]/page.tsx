@@ -97,14 +97,13 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
       </Card>
 
       <Card className="mt-6">
-        <h2 className="mb-3 font-display text-2xl">Equipo</h2>
+        <h2 className="mb-3 font-display text-2xl">Dueño</h2>
         <ul className="divide-y divide-stone-100 text-sm">
           {team.map((m) => (
             <li key={m.email} className="flex items-center justify-between gap-3 py-2.5">
               <span>
                 <b>{m.name}</b> · {m.email} {m.phone && `· ${m.phone}`}
               </span>
-              <Badge tone={m.role === "owner" ? "info" : "muted"}>{m.role === "owner" ? "Dueño" : "Equipo"}</Badge>
             </li>
           ))}
         </ul>
