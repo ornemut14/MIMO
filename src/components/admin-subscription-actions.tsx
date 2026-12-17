@@ -31,7 +31,7 @@ export function AdminSubscriptionActions({ businessId, suspended, plan }: { busi
         onClick={() =>
           plan === "featured"
             ? run("¿Pasar al plan Común? Deja de aparecer en Destacados.", () => setPlanAction(businessId, "basic"))
-            : run("¿Pasar al plan Destacado? Va a aparecer arriba en Explorar.", () => setPlanAction(businessId, "featured"))
+            : run("¿Pasar al plan Destacado? Si hay cupo (máximo 5), aparece arriba en Explorar; si no, entra en la lista de prioridad.", () => setPlanAction(businessId, "featured"))
         }
         className={buttonClass({ variant: "secondary", size: "sm" })}
       >

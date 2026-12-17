@@ -7,7 +7,7 @@ import { Empty } from "./ui";
 
 type Item = BusinessTileData & { id: number };
 
-/** Lo que ve el cliente al explorar: arriba los Destacados de la semana, abajo el resto. */
+/** Lo que ve el cliente al explorar: arriba los Destacados del mes, abajo el resto. */
 export function BusinessDirectory({
   featured,
   others,
@@ -35,7 +35,8 @@ export function BusinessDirectory({
               <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-brand-600">
                 <Crown className="size-3.5" /> Exclusivos
               </p>
-              <h2 className="font-display text-3xl">Destacados de la semana</h2>
+              <h2 className="font-display text-3xl">Destacados del mes</h2>
+              <p className="mt-1 text-sm text-stone-500">Hasta 5 negocios exclusivos por mes · el orden rota durante el día.</p>
             </div>
           </div>
           {/* En el celular se deslizan de costado; en la compu, grilla. */}

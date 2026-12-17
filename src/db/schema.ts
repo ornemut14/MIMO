@@ -146,12 +146,32 @@ export const subscriptions = mysqlTable("subscriptions", {
   currentPeriodEnd: datetime("current_period_end"),
   /** Referencia de la suscripciÃ³n en Mercado Pago (preapproval), cuando exista. */
   providerRef: varchar("provider_ref", { length: 120 }),
-  /** Plan: "basic" (común) o "featured" (destacado, aparece arriba en Explorar). */
+  /** Plan: "basic" (común) o "featured" (destacado exclusivo, cupo máximo de 5 por mes). */
   plan: mysqlEnum("plan", ["basic", "featured"]).notNull().default("basic"),
   /** Precio mensual que paga este negocio por su plan: queda fijo aunque después cambie el precio general. */
   amount: decimal("amount", { precision: 12, scale: 2 }),
   updatedAt: datetime("updated_at").notNull().default(now()),
 });
+
+/** Lista de prioridad para el plan Destacado: los cupos son limitados (5 por mes)
+ * y, cuando se libera uno, se avisa al primero de la lista para que active y pague. */
+export const featuredWaitlist = mysqlTable(
+  "featured_waitlist",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    businessId: int("business_id")
+      .notNull()
+      .unique()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    status: mysqlEnum("status", ["waiting", "notified", "claimed", "expired", "canceled"]).notNull().default("waiting"),
+    requestedAt: datetime("requested_at").notNull().default(now()),
+    notifiedAt: datetime("notified_at"),
+    /** Hasta cuándo se le guarda el lugar liberado para que pague. */
+    offerExpiresAt: datetime("offer_expires_at"),
+    updatedAt: datetime("updated_at").notNull().default(now()),
+  },
+  (t) => [index("featured_waitlist_status_idx").on(t.status, t.requestedAt)],
+);
 
 export const payments = mysqlTable("payments", {
   id: int("id").autoincrement().primaryKey(),

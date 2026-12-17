@@ -4,6 +4,7 @@ import { count, desc, eq, gte, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, cardEvents, categories, payments, subscriptions, users } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth";
+import { syncFeaturedQueue } from "@/lib/featured";
 import { subscriptionAccess } from "@/lib/subscription";
 import { daysAgo, fmtDate, fmtMoney } from "@/lib/utils";
 import { Badge, Card, PageHeader, Stat } from "@/components/ui";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Administración" };
 
 export default async function AdminHome() {
   await requireSuperadmin();
+  await syncFeaturedQueue();
   const monthAgo = daysAgo(30);
   const [subs, [userCount], [revenue], [stamps], latest] = await Promise.all([
     db.select().from(subscriptions),

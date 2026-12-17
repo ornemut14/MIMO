@@ -21,7 +21,7 @@ export function subscriptionAccess(sub: Sub, now = new Date()): Access {
   if (!sub) return { active: false, label: "Sin suscripción", tone: "bad", daysLeft: null };
   if (sub.status === "suspended") return { active: false, label: "Suspendida", tone: "bad", daysLeft: null };
 
-  // Cancelada: no se cobra más, pero sigue andando hasta el final de lo que ya pagó (como Netflix).
+  // Cancelada: no se cobra más, pero sigue andando hasta el final de lo que ya pagó.
   if (sub.status === "canceled") {
     const end = sub.currentPeriodEnd;
     if (end && end > now) return { active: true, label: `Cancelada · activa hasta el ${fmtDate(end)}`, tone: "warn", daysLeft: daysUntil(end) };

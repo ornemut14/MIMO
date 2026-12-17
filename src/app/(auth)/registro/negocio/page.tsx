@@ -26,8 +26,8 @@ export default async function RegisterBusinessPage() {
       </p>
       <h1 className="font-display text-4xl">Registrá tu negocio</h1>
       <p className="mt-2 mb-8 text-stone-500">
-        En 1 minuto tenés tu tarjeta de sellos digital. Después, plan Común {fmtMoney(prices.basic)} por mes, o Destacado {fmtMoney(prices.featured)} para aparecer
-        arriba de todo en la app.
+        En 1 minuto tenés tu tarjeta de sellos digital. Después, plan Común {fmtMoney(prices.basic)} por mes, o Destacado {fmtMoney(prices.featured)} (solo 5
+        cupos por mes) para aparecer arriba de todo en la app.
       </p>
       <ActionForm action={registerBusinessAction}>
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />

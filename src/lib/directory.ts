@@ -2,14 +2,17 @@ import "server-only";
 import { and, asc, eq, like, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, categories, programRewards, programs, subscriptions } from "@/db/schema";
-import { weeklyOrder } from "./plans";
+import { FEATURED_LIMIT, featuredOrder } from "./plans";
+import { syncFeaturedQueue } from "./featured";
 
 /**
  * Negocios visibles en "Explorar": públicos, con suscripción vigente y algún programa activo.
- * Separa los del plan Destacado (con el pago al día), que van arriba y rotan de orden cada semana.
+ * Separa los del plan Destacado (con el pago al día), que van arriba y rotan de orden varias veces al día.
  */
 export async function listPublicBusinesses(opts: { q?: string; category?: string; province?: string } = {}) {
   const now = new Date();
+  // Aprovecha cada visita al directorio para liberar cupos vencidos y avisar al siguiente de la lista.
+  await syncFeaturedQueue(now);
   const grace = new Date(now.getTime() - 3 * 86_400_000);
   const paidUp = sql`((${subscriptions.status} = 'active' and (${subscriptions.currentPeriodEnd} is null or ${subscriptions.currentPeriodEnd} > ${grace}))
     or (${subscriptions.status} = 'canceled' and ${subscriptions.currentPeriodEnd} > ${now}))`;
@@ -51,7 +54,7 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
     .limit(150);
   const visible = rows.filter((r) => Number(r.programs) > 0).map((r) => ({ ...r, featured: Number(r.featured) === 1 }));
   return {
-    featured: weeklyOrder(visible.filter((r) => r.featured)),
+    featured: featuredOrder(visible.filter((r) => r.featured)).slice(0, FEATURED_LIMIT),
     others: visible.filter((r) => !r.featured),
   };
 }

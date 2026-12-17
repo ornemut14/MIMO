@@ -73,12 +73,13 @@ Los logos se guardan en el volumen `uploads`; la base, en `db-data`. Hacé copia
 
 Cómo funciona el cobro:
 
-- El negocio carga la tarjeta una vez y Mercado Pago cobra solo cada mes, como Netflix.
+- El negocio carga la tarjeta una sola vez y Mercado Pago cobra solo cada mes.
 - Si la carga durante la prueba gratis, **no se cobra nada hasta que la prueba termina**.
 - **Cancelar:** desde el panel (**Suscripción → Cancelar suscripción**) o desvinculando la tarjeta en su cuenta de Mercado Pago. No se cobra más, y el negocio sigue usando el sistema hasta el final del mes ya pagado.
 - Si un cobro es rechazado, el panel avisa y deja unos días de margen para cargar otra tarjeta.
 - **Planes:** hay dos, **Común** ($3.000) y **Destacado** ($5.000). Los precios se cambian en **Administración → Planes y prueba**. Cada negocio mantiene el precio que tenía cuando eligió su plan.
-- **Destacados:** los negocios del plan Destacado con el pago al día aparecen arriba de todo en Explorar y en Negocios adheridos, en «Destacados de la semana». El orden rota cada semana. En la prueba sin tarjeta cargada no aparecen como destacados.
+- **Destacados:** los negocios del plan Destacado con el pago al día aparecen arriba de todo en Explorar y en Negocios adheridos, en «Destacados del mes». El orden rota cada 6 horas. Hay un cupo máximo de **5 negocios** por mes: si está completo, los demás quedan en una lista de prioridad y, cuando se libera un lugar, se le avisa por mail al primero para que active y pague. En la prueba sin tarjeta cargada no aparecen como destacados.
+- **Cron de cupos:** `GET /api/cron/featured` pone al día los cupos vencidos y avisa a la lista (opcionalmente protegido con `CRON_SECRET` en el `.env`). La app también lo hace al entrar al directorio o a Plan y cobro.
 - **Cambio de plan:** se hace desde **Plan y cobro**. Si el negocio ya tiene débito automático, el monto se actualiza en Mercado Pago y el nuevo precio rige desde el próximo cobro.
 
 Si esas variables quedan vacías, el botón no aparece y los pagos se registran a mano desde **Administración → Negocios**.
