@@ -6,7 +6,8 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { getUser, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
+import { destroySession, getUser, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
+import { deleteUserAccount } from "@/lib/account";
 import { fail, formToObject, zodErrors, type FormState } from "@/lib/form-state";
 import { joinProgram, LoyaltyError } from "@/lib/loyalty";
 import { isProvinceSlug } from "@/lib/provinces";
@@ -76,4 +77,24 @@ export async function changePasswordAction(_: FormState, data: FormData): Promis
     return fail("La contraseña actual no es correcta.", { current: ["La contraseña actual no es correcta."] });
   await db.update(users).set({ passwordHash: await hashPassword(parsed.data.password) }).where(eq(users.id, user.id));
   return { ok: true, message: "Contraseña actualizada." };
+}
+
+/** Borrar la cuenta para siempre. Pide la contraseña y escribir BORRAR, para que no sea un toque accidental. */
+export async function deleteAccountAction(_: FormState, data: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (user.isSuperadmin) return fail("La cuenta de administración no se puede borrar desde acá.");
+  const password = String(data.get("deletePassword") ?? "");
+  const confirm = String(data.get("confirm") ?? "").trim().toUpperCase();
+  if (confirm !== "BORRAR") return fail("Revisá los datos marcados.", { confirm: ["Escribí BORRAR para confirmar."] });
+  const [row] = await db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, user.id));
+  if (!row || !(await verifyPassword(password, row.hash)))
+    return fail("Revisá los datos marcados.", { deletePassword: ["La contraseña no es correcta."] });
+  try {
+    await deleteUserAccount(user.id);
+  } catch (e) {
+    console.error("[cuenta] no se pudo borrar", user.id, e);
+    return fail("No pudimos cancelar tu débito automático en Mercado Pago. Probá de nuevo en unos minutos.");
+  }
+  await destroySession();
+  redirect("/cuenta-borrada");
 }

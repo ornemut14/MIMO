@@ -128,6 +128,13 @@ export default async function SettingsPage() {
         </ActionForm>
       </Card>
 
+      <p className="text-center text-sm text-stone-500">
+        ¿Querés dar de baja el negocio?{" "}
+        <Link href="/billetera/perfil" className="underline hover:text-red-700">
+          Borrá tu cuenta desde Mi perfil
+        </Link>
+        : se cancela el débito y se borran todos los datos.
+      </p>
     </div>
   );
 }

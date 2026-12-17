@@ -20,7 +20,10 @@ export default function Privacy() {
         otro. El QR de cada cliente no contiene datos personales: es solo un código.
       </p>
       <h2>Tus derechos</h2>
-      <p>Podés pedir el acceso, la corrección o la eliminación de tus datos escribiéndonos. {APP_NAME} no vende ni cede tus datos a terceros.</p>
+      <p>
+        Podés ver y corregir tus datos desde «Mi perfil», y borrar tu cuenta con todos tus datos desde ahí mismo («Borrar mi cuenta»). También
+        podés pedirlo escribiéndonos. {APP_NAME} no vende ni cede tus datos a terceros.
+      </p>
       <h2>Seguridad</h2>
       <p>Las contraseñas se guardan cifradas y la conexión es segura (HTTPS).</p>
     </LegalPage>

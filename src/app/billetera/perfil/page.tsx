@@ -8,6 +8,7 @@ import { PROVINCES } from "@/lib/provinces";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { Badge, Card } from "@/components/ui";
 import { InstallButton } from "@/components/pwa";
+import { DeleteAccount } from "@/components/delete-account";
 import { logoutAction } from "@/app/(auth)/actions";
 import { changePasswordAction, updateProfileAction } from "../actions";
 
@@ -85,6 +86,8 @@ export default async function ProfilePage() {
           <LogOut className="size-4" /> Cerrar sesión
         </button>
       </form>
+
+      {!user.isSuperadmin && <DeleteAccount businessName={membership?.business.name} />}
     </div>
   );
 }
