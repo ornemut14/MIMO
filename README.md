@@ -75,6 +75,8 @@ Hay dos planes, **Común** y **Destacado**. Los precios los fija el admin y se a
 
 Reglas:
 
+- **Cada negocio tiene su propia fecha de renovación:** un mes calendario desde el día que paga. Si paga el 17/12, vence el 17/01, después el 17/02, y así. Si el mes siguiente no tiene ese día, vence el último día del mes (pagó el 31/01 → vence el 28/02).
+- **Renovar antes no le hace perder días:** si paga antes de que venza, el mes nuevo se cuenta desde su fecha de vencimiento, así conserva su fecha de renovación de siempre.
 - **El plan no cambia mientras corre un mes pagado.** Si renueva antes de que venza, el mes nuevo se suma al final y el plan elegido rige recién desde el vencimiento.
   - Ejemplo: es Destacado hasta el 20/12 y renueva como Común. Sigue Destacado hasta el 20/12; desde ahí es Común hasta el 20/01.
 - **En la prueba gratis** puede pagar cuando quiera. El mes pagado arranca cuando termina la prueba, así no pierde días.
