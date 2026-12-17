@@ -75,13 +75,16 @@ Los logos se guardan en el volumen `uploads`; la base, en `db-data`. Hacé copia
 
 Cómo funciona el cobro:
 
-- El negocio carga la tarjeta una vez y Mercado Pago cobra solo cada mes, como Netflix.
+- El negocio carga la tarjeta una sola vez y Mercado Pago cobra solo cada mes.
 - Si la carga durante la prueba gratis, **no se cobra nada hasta que la prueba termina**.
 - **Cancelar:** desde el panel (**Suscripción → Cancelar suscripción**) o desvinculando la tarjeta en su cuenta de Mercado Pago. No se cobra más, y el negocio sigue usando el sistema hasta el final del mes ya pagado.
 - Si un cobro es rechazado, el panel avisa y deja unos días de margen para cargar otra tarjeta.
 - **Planes:** hay dos, **Común** ($3.000) y **Destacado** ($5.000). Los precios se cambian en **Administración → Planes y prueba** y se actualizan en todos lados: la landing, el registro, los paneles y el monto de cada débito automático en Mercado Pago (rige desde el próximo cobro).
-- **Plan por mes pagado:** cada cobro paga un mes de un plan. Antes del próximo débito, el negocio elige en **Plan y cobro** si renueva como Común o como Destacado; el cambio rige cuando se acredita ese pago.
-- **Destacados:** los negocios con el mes pagado como Destacado aparecen arriba de todo en Explorar y en Negocios adheridos, en «Destacados de la semana», hasta que vence ese mes. El orden rota cada semana. En la prueba gratis no aparecen como destacados.
+- **Plan por mes pagado:** cada cobro paga un mes de un plan. En **Plan y cobro** el negocio elige con qué plan renueva:
+  - **Pasar a Destacado:** si hay lugar, se activa en el acto y reserva el cupo; si los 5 están ocupados, queda en la lista de prioridad.
+  - **Pasar a Común:** el mes ya pagado como Destacado se respeta hasta que vence; desde el próximo cobro paga el Común y se libera el lugar.
+- **Destacados:** los negocios del plan Destacado con el pago al día aparecen arriba de todo en Explorar y en Negocios adheridos, en «Destacados del mes». El orden rota cada 6 horas. Hay un cupo máximo de **5 negocios** por mes: si está completo, los demás quedan en una lista de prioridad y, cuando se libera un lugar, se le avisa por mail al primero para que active y pague. En la prueba sin tarjeta cargada no aparecen como destacados.
+- **Cron de cupos:** `GET /api/cron/featured` pone al día los cupos vencidos y avisa a la lista (opcionalmente protegido con `CRON_SECRET` en el `.env`). La app también lo hace al entrar al directorio o a Plan y cobro.
 
 Si esas variables quedan vacías, el botón no aparece y los pagos se registran a mano desde **Administración → Negocios**.
 

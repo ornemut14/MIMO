@@ -1,6 +1,10 @@
 import Link from "next/link";
-import { AlertTriangle, Clock } from "lucide-react";
+import { eq } from "drizzle-orm";
+import { AlertTriangle, Clock, Crown } from "lucide-react";
+import { db } from "@/db";
+import { featuredWaitlist } from "@/db/schema";
 import { requireBusiness } from "@/lib/auth";
+import { fmtDate } from "@/lib/utils";
 import { logoUrl } from "@/lib/views";
 import { AppShell } from "@/components/app-shell";
 import type { NavItem } from "@/components/nav";
@@ -26,11 +30,17 @@ const mobileNav: NavItem[] = [
 export default async function BusinessLayout({ children }: LayoutProps<"/negocio">) {
   const { user, business, access } = await requireBusiness();
   const logo = logoUrl(business.logoPath);
+  const [waitRow] = await db.select().from(featuredWaitlist).where(eq(featuredWaitlist.businessId, business.id)).limit(1);
+  const offerActive = waitRow?.status === "notified" && !!waitRow.offerExpiresAt && waitRow.offerExpiresAt > new Date();
 
   const banner =
     !access.active ? (
       <Link href="/negocio/suscripcion" className="flex items-center justify-center gap-2 bg-red-600 px-4 py-2.5 text-sm font-medium text-white">
         <AlertTriangle className="size-4" /> Tu suscripción está {access.label.toLowerCase()}. Activala para seguir cargando sellos →
+      </Link>
+    ) : offerActive ? (
+      <Link href="/negocio/suscripcion" className="flex items-center justify-center gap-2 bg-gold px-4 py-2 text-sm font-semibold text-brand-900">
+        <Crown className="size-4" /> Se liberó un lugar en Destacados del mes. Activá tu plan antes del {fmtDate(waitRow?.offerExpiresAt)} →
       </Link>
     ) : access.tone === "warn" ? (
       <Link href="/negocio/suscripcion" className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-2 text-sm font-medium text-amber-900">

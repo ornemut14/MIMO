@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "1271a4ab-8971-4cac-b909-acf5eb790bef",
+  "id": "1edfdd9d-c1fe-48d9-8da6-5423329cc32f",
   "prevId": "252b2bc0-31a4-428e-aec7-d4c27486376b",
   "tables": {
     "auth_tokens": {
@@ -918,6 +918,105 @@
       },
       "checkConstraint": {}
     },
+    "featured_waitlist": {
+      "name": "featured_waitlist",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('waiting','notified','claimed','expired','canceled')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'waiting'"
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "notified_at": {
+          "name": "notified_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "offer_expires_at": {
+          "name": "offer_expires_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "featured_waitlist_status_idx": {
+          "name": "featured_waitlist_status_idx",
+          "columns": [
+            "status",
+            "requested_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "featured_waitlist_business_id_businesses_id_fk": {
+          "name": "featured_waitlist_business_id_businesses_id_fk",
+          "tableFrom": "featured_waitlist",
+          "tableTo": "businesses",
+          "columnsFrom": [
+            "business_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "featured_waitlist_id": {
+          "name": "featured_waitlist_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "featured_waitlist_business_id_unique": {
+          "name": "featured_waitlist_business_id_unique",
+          "columns": [
+            "business_id"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
     "payments": {
       "name": "payments",
       "columns": {
@@ -1400,14 +1499,6 @@
         },
         "plan": {
           "name": "plan",
-          "type": "enum('basic','featured')",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'basic'"
-        },
-        "next_plan": {
-          "name": "next_plan",
           "type": "enum('basic','featured')",
           "primaryKey": false,
           "notNull": true,

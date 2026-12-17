@@ -33,22 +33,15 @@
     {
       "idx": 4,
       "version": "5",
-      "when": 1797510416441,
-      "tag": "0004_plan_del_proximo_cobro",
+      "when": 1797511261520,
+      "tag": "0004_regular_nova",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "5",
-      "when": 1797510740277,
-      "tag": "0005_push_monitoreo_estadisticas",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "5",
-      "when": 1797516728599,
-      "tag": "0006_sesiones_por_dispositivo",
+      "when": 1797517961115,
+      "tag": "0005_planes_push_monitoreo_sesiones",
       "breakpoints": true
     }
   ]

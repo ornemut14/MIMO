@@ -9,7 +9,7 @@ export default async function PublicLayout({ children }: { children: React.React
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-stone-200/60 bg-cream/80 pt-safe backdrop-blur-lg">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+        <div className="flex h-16 w-full items-center justify-between px-3 sm:px-4">
           <Brand />
           <nav className="flex items-center gap-1 sm:gap-2">
             <Link href="/negocios" className="hidden rounded-xl px-3 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 sm:block">

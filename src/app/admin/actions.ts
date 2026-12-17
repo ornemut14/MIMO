@@ -8,8 +8,9 @@ import { payments, subscriptions } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth";
 import { fail, formToObject, zodErrors, type FormState } from "@/lib/form-state";
 import { getSettings, saveSetting } from "@/lib/settings";
-import { changeAmount, mercadoPagoEnabled, syncPrices } from "@/lib/mercadopago";
+import { syncPrices } from "@/lib/mercadopago";
 import { PLANS } from "@/lib/plans";
+import { requestFeaturedPlan, switchToBasicPlan, syncFeaturedQueue } from "@/lib/featured";
 import { addDays } from "@/lib/utils";
 
 export async function saveSettingsAction(_: FormState, data: FormData): Promise<FormState> {
@@ -89,19 +90,20 @@ export async function setSubscriptionStatusAction(businessId: number, status: "s
   // Reactivar devuelve el estado que corresponde por fechas (prueba o pago).
   const next = status === "suspended" ? "suspended" : sub.currentPeriodEnd ? "active" : "trialing";
   await db.update(subscriptions).set({ status: next, updatedAt: new Date() }).where(eq(subscriptions.id, sub.id));
+  // Suspender libera el cupo si estaba en Destacados; reactivar vuelve a evaluar la lista.
+  await syncFeaturedQueue();
   refresh();
 }
 
 /**
  * El admin cambia el plan de un negocio en el acto (por ejemplo, una cortesía o un pago por fuera):
- * rige ya y también para los próximos cobros.
+ * rige ya y también para los próximos cobros. Respeta el cupo de 5 destacados.
  */
 export async function setPlanAction(businessId: number, plan: "basic" | "featured") {
   await requireSuperadmin();
   const sub = await getSub(businessId);
   if (sub.plan === plan && sub.nextPlan === plan) return;
-  const { prices } = await getSettings();
-  if (sub.status === "active" && sub.providerRef && mercadoPagoEnabled()) await changeAmount(sub.providerRef, prices[plan], PLANS[plan].name);
-  await db.update(subscriptions).set({ plan, nextPlan: plan, amount: String(prices[plan]), updatedAt: new Date() }).where(eq(subscriptions.id, sub.id));
+  if (plan === "featured") await requestFeaturedPlan(businessId);
+  else await switchToBasicPlan(businessId);
   refresh();
 }

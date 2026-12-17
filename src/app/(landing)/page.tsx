@@ -167,11 +167,11 @@ export default async function Landing() {
                 ["¿Qué pasa cuando completan la tarjeta?", "Se habilita el premio, lo marcás como entregado cuando lo usa y automáticamente empieza una tarjeta nueva."],
                 [
                   "¿Cómo se paga?",
-                  `Cargás tu tarjeta una sola vez en Mercado Pago y se cobra sola cada mes, como Netflix: ${fmtMoney(prices.basic)} el plan Común o ${fmtMoney(prices.featured)} el Destacado. Si la cargás durante la prueba, no se cobra nada hasta que terminen tus ${trialDays} días gratis.`,
+                  `Suscripción mensual con Mercado Pago: ${fmtMoney(prices.basic)} el plan Común o ${fmtMoney(prices.featured)} el Destacado. Incluye ${trialDays} días de prueba gratis: si la cargás durante la prueba, no se cobra nada hasta que terminen tus ${trialDays} días gratis.`,
                 ],
                 [
                   "¿Qué gano con el plan Destacado?",
-                  "Tu negocio aparece arriba de todo en la app, en «Destacados de la semana», con una tarjeta grande y tu marca. Las clientas que buscan dónde ir te ven primero. El orden de los destacados rota cada semana para que todos tengan su turno adelante.",
+                  "Tu negocio aparece arriba de todo en la app, en «Destacados del mes», con una tarjeta grande y tu marca. Hay solo 5 lugares exclusivos por mes: si están ocupados, entrás en una lista de prioridad para el mes siguiente. El orden de los destacados rota varias veces al día para que todos tengan su turno adelante.",
                 ],
                 [
                   "¿Puedo cancelar?",

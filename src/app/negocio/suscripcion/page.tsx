@@ -4,10 +4,11 @@ import { refresh } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { CheckCircle2, CreditCard, Crown, ShieldCheck } from "lucide-react";
 import { db } from "@/db";
-import { payments, subscriptions } from "@/db/schema";
+import { payments } from "@/db/schema";
 import { requireBusiness } from "@/lib/auth";
-import { cancelSubscription, changeAmount, createCheckout, mercadoPagoEnabled } from "@/lib/mercadopago";
-import { PLANS, PLAN_IDS, isPlan, type PlanId } from "@/lib/plans";
+import { cancelSubscription, createCheckout, mercadoPagoEnabled } from "@/lib/mercadopago";
+import { FEATURED_LIMIT, PLANS, PLAN_IDS, isPlan, type PlanId } from "@/lib/plans";
+import { getBusinessWaitlist, getFeaturedSnapshot, requestFeaturedPlan, switchToBasicPlan, syncFeaturedQueue } from "@/lib/featured";
 import { getSettings } from "@/lib/settings";
 import { firstChargeDate, showsAsFeatured } from "@/lib/subscription";
 import { cn, fmtDate, fmtMoney } from "@/lib/utils";
@@ -29,15 +30,16 @@ async function payAction() {
 
 async function choosePlanAction(data: FormData) {
   "use server";
-  const { role, subscription } = await requireBusiness();
+  const { business, role, subscription } = await requireBusiness();
   const plan = data.get("plan");
   if (role !== "owner" || !subscription || !isPlan(plan) || plan === subscription.nextPlan) return;
-  const amount = (await getSettings()).prices[plan];
-  // Se elige el plan del PRÓXIMO cobro: el mes ya pagado sigue con su plan hasta que vence.
-  if (subscription.status === "active" && subscription.providerRef && mercadoPagoEnabled()) {
-    await changeAmount(subscription.providerRef, amount, PLANS[plan].name);
+  if (plan === "featured") {
+    // Si hay lugar se activa ya (y reserva el cupo); si los 5 están ocupados, queda en la lista de prioridad.
+    await requestFeaturedPlan(business.id);
+  } else {
+    // El mes ya pagado como Destacado se respeta: pasa a Común desde el próximo cobro.
+    await switchToBasicPlan(business.id, { atNextCharge: true });
   }
-  await db.update(subscriptions).set({ nextPlan: plan, amount: String(amount), updatedAt: new Date() }).where(eq(subscriptions.id, subscription.id));
   refresh();
 }
 
@@ -50,13 +52,16 @@ async function cancelAction() {
 }
 
 export default async function SubscriptionPage({ searchParams }: PageProps<"/negocio/suscripcion">) {
+  await syncFeaturedQueue();
   const { business, subscription, access, role } = await requireBusiness();
   const { mp } = await searchParams;
-  const [{ prices }, history] = await Promise.all([
+  const now = new Date();
+  const [{ prices }, history, featuredSpots, waitlist] = await Promise.all([
     getSettings(),
     db.select().from(payments).where(eq(payments.businessId, business.id)).orderBy(desc(payments.createdAt)).limit(24),
+    getFeaturedSnapshot(now),
+    getBusinessWaitlist(business.id, now),
   ]);
-  const now = new Date();
   // ¿Hay un mes pagado corriendo? (la prueba gratis no cuenta)
   const paidUntil = history.find((p) => p.status === "approved" && p.periodEnd && p.periodEnd > now) ? subscription?.currentPeriodEnd : null;
   const current: PlanId | null = paidUntil ? (subscription?.plan ?? "basic") : null;
@@ -67,15 +72,32 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
   const autoDebit = subscription?.status === "active" && !!subscription.providerRef;
   const nextCharge = subscription ? firstChargeDate(subscription) : null;
   const featuredNow = showsAsFeatured(subscription ?? null);
+  const featuredFull = featuredSpots.spotsLeft <= 0;
+  const hasOffer = !!waitlist?.offerActive;
+  const waitlisted = waitlist?.status === "waiting";
 
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader
         title="Plan y cobro"
-        subtitle="Cada mes pagás un plan y rige hasta que vence. Antes del próximo cobro elegís si renovás como Común o como Destacado."
+        subtitle={`Cada mes pagás un plan y rige hasta que vence. Antes del próximo cobro elegís si renovás como Común o como Destacado (solo ${FEATURED_LIMIT} lugares por mes).`}
       />
       {mp === "volver" && (
         <Notice tone="ok">¡Listo! Apenas Mercado Pago lo confirme (suele tardar unos segundos), tu débito automático queda activo.</Notice>
+      )}
+
+      {waitlisted && (
+        <Notice tone="info">
+          <b>No quedan exclusivos por este mes:</b> los {FEATURED_LIMIT} lugares del plan Destacado ya están ocupados. Quedaste en la lista de
+          prioridad para el mes siguiente{waitlist?.position ? ` (puesto #${waitlist.position})` : ""}. Te avisamos por mail apenas se libere uno
+          para que puedas abonar y acceder.
+        </Notice>
+      )}
+      {hasOffer && current !== "featured" && (
+        <Notice tone="ok">
+          <b>¡Se liberó un lugar en «Destacados del mes»!</b> Tenés hasta el {fmtDate(waitlist?.offerExpiresAt)} para activar el plan Destacado y
+          abonar. Si no lo usás a tiempo, el lugar pasa al siguiente de la lista.
+        </Notice>
       )}
 
       {/* Planes */}
@@ -108,6 +130,16 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
                 <span className={cn("font-sans text-base", featured ? "text-cream/60" : "text-stone-500")}> / mes</span>
               </p>
               <p className={cn("mt-1 text-sm", featured ? "text-cream/70" : "text-stone-500")}>{plan.tagline}</p>
+              {featured && (
+                <p
+                  className={cn(
+                    "mt-3 inline-flex w-fit rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
+                    featuredFull ? "bg-red-400/20 text-red-100" : "bg-gold/20 text-gold",
+                  )}
+                >
+                  Cupo: {featuredSpots.occupied} de {featuredSpots.limit} ocupados{featuredFull ? " · completo este mes" : ""}
+                </p>
+              )}
               <ul className="mt-5 flex-1 space-y-2 text-sm">
                 {plan.features.map((f) => (
                   <li key={f} className="flex items-start gap-2">
@@ -115,23 +147,44 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
                   </li>
                 ))}
               </ul>
-              {owner && !mine && (
+              {owner && !mine && (waitlisted && featured ? (
+                <div className="mt-6 rounded-xl bg-white/10 px-4 py-3 text-center text-sm font-semibold text-cream">
+                  En lista de prioridad{waitlist?.position ? ` · puesto #${waitlist.position}` : ""}
+                </div>
+              ) : (
                 <form action={choosePlanAction} className="mt-6">
                   <input type="hidden" name="plan" value={id} />
                   <SubmitButton
                     className={cn("w-full", featured && "bg-gold text-brand-900 hover:bg-brand-200")}
                     variant={featured ? "primary" : "secondary"}
-                    pendingText="Cambiando…"
+                    pendingText={featured ? (featuredFull && !hasOffer ? "Anotando…" : "Activando…") : "Cambiando…"}
                   >
-                    {featured ? "Quiero ser Destacado" : "Elegir plan Común"}
+                    {featured
+                      ? featuredFull && !hasOffer
+                        ? "Anotarme en lista de prioridad"
+                        : hasOffer
+                          ? "Activar mi lugar exclusivo"
+                          : "Quiero ser Destacado"
+                      : "Elegir plan Común"}
                   </SubmitButton>
-                  {(paidUntil || autoDebit) && (
-                    <p className={cn("mt-2 text-center text-xs", featured ? "text-cream/60" : "text-stone-500")}>
-                      Rige desde el próximo cobro{subscription?.currentPeriodEnd ? ` (${fmtDate(subscription.currentPeriodEnd)})` : ""}.
+                  {featured && featuredFull && !hasOffer && (
+                    <p className="mt-2 text-center text-xs leading-relaxed text-cream/70">
+                      No quedan exclusivos por este mes. Quedás en la lista de prioridad para el mes siguiente.
                     </p>
                   )}
+                  {featured && hasOffer && (
+                    <p className="mt-2 text-center text-xs text-cream/70">Lugar guardado hasta el {fmtDate(waitlist?.offerExpiresAt)}.</p>
+                  )}
+                  {!featured && current === "featured" && (
+                    <p className="mt-2 text-center text-xs text-stone-500">
+                      Seguís Destacado hasta el {fmtDate(subscription?.currentPeriodEnd)}; desde el próximo cobro pagás el Común.
+                    </p>
+                  )}
+                  {!featured && current !== "featured" && autoDebit && (
+                    <p className="mt-2 text-center text-xs text-stone-500">El nuevo precio rige desde el próximo cobro.</p>
+                  )}
                 </form>
-              )}
+              ))}
             </div>
           );
         })}
@@ -139,12 +192,16 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
 
       {featuredNow && (
         <Notice tone="ok">
-          Tu negocio aparece en «Destacados de la semana», arriba de todo en Explorar, hasta el {fmtDate(subscription?.currentPeriodEnd)}
-          {next === "featured" ? " y sigue después si se renueva el pago." : ". Elegiste el plan Común para el próximo mes."}
+          Tu negocio aparece en «Destacados del mes», arriba de todo en Explorar, hasta el {fmtDate(subscription?.currentPeriodEnd)}
+          {next === "featured" ? " y sigue después si se renueva el pago." : ". Elegiste el plan Común para el próximo mes: ahí se libera tu lugar."}
         </Notice>
       )}
-      {!featuredNow && next === "featured" && (
-        <Notice tone="info">Vas a aparecer en «Destacados de la semana» desde que se acredite tu próximo pago como Destacado.</Notice>
+      {!featuredNow && subscription?.plan === "featured" && (
+        <Notice tone="info">
+          {hasOffer
+            ? `Guardamos tu lugar en «Destacados del mes» hasta el ${fmtDate(waitlist?.offerExpiresAt)}. Activá el débito automático para que aparezca.`
+            : "Tu lugar en «Destacados del mes» está reservado. Vas a aparecer apenas se acredite tu primer pago."}
+        </Notice>
       )}
 
       {/* Estado y cobro */}
@@ -187,7 +244,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
               {PLANS[next].name} {fmtMoney(amount)}
             </SubmitButton>
             <p className="text-center text-xs leading-relaxed text-stone-500">
-              Pagás de forma segura con Mercado Pago y se cobra solo cada mes, como Netflix.
+              Suscripción mensual con Mercado Pago y prueba gratis.
               <br />
               {nextCharge ? (
                 <>

@@ -8,7 +8,7 @@ import { APP_NAME, APP_URL } from "./config";
 import { firstChargeDate, periodEndAfterPayment } from "./subscription";
 
 /**
- * Suscripción mensual con Mercado Pago (API de "preapproval": débito automático, como Netflix).
+ * Suscripción mensual con Mercado Pago (API de "preapproval": débito automático).
  * El negocio carga su tarjeta una vez y Mercado Pago cobra solo todos los meses.
  * Si cancela (desde el panel o desde su cuenta de Mercado Pago), no se cobra más.
  * Se activa al completar MP_ACCESS_TOKEN y MP_WEBHOOK_SECRET en el .env.

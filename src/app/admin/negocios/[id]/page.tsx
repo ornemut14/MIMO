@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { businessCustomers, businessMembers, businesses, cards, categories, payments, programs, subscriptions, users } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth";
 import { showsAsFeatured, subscriptionAccess } from "@/lib/subscription";
+import { getBusinessWaitlist } from "@/lib/featured";
 import { PLANS } from "@/lib/plans";
 import { fmtDate, fmtMoney } from "@/lib/utils";
 import { Badge, Card, PageHeader, Stat } from "@/components/ui";
@@ -26,7 +27,7 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
   if (!row) notFound();
   const { b, sub } = row;
 
-  const [team, [customers], [progCount], [cardCount], pays] = await Promise.all([
+  const [team, [customers], [progCount], [cardCount], pays, waitRow] = await Promise.all([
     db
       .select({ name: users.name, email: users.email, phone: users.phone, role: businessMembers.role })
       .from(businessMembers)
@@ -36,6 +37,7 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
     db.select({ n: count() }).from(programs).where(eq(programs.businessId, id)),
     db.select({ n: count() }).from(cards).where(eq(cards.businessId, id)),
     db.select().from(payments).where(eq(payments.businessId, id)).orderBy(desc(payments.createdAt)).limit(50),
+    getBusinessWaitlist(id),
   ]);
   const a = subscriptionAccess(sub);
 
@@ -92,6 +94,22 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
             <dt className="text-stone-500">Mercado Pago</dt>
             <dd className="font-medium">{sub?.providerRef ? "Vinculado" : "No"}</dd>
           </div>
+          {waitRow && (
+            <div>
+              <dt className="text-stone-500">Lista de prioridad Destacado</dt>
+              <dd className="font-medium">
+                {waitRow.status === "waiting"
+                  ? `En espera${waitRow.position ? ` · puesto #${waitRow.position}` : ""}`
+                  : waitRow.status === "notified" && waitRow.offerActive
+                    ? `Lugar ofrecido hasta ${fmtDate(waitRow.offerExpiresAt)}`
+                    : waitRow.status === "claimed"
+                      ? "Ya es Destacado"
+                      : waitRow.status === "expired"
+                        ? "Oferta vencida"
+                        : "Cancelada"}
+              </dd>
+            </div>
+          )}
         </dl>
         <AdminSubscriptionActions businessId={b.id} suspended={sub?.status === "suspended"} plan={sub?.plan ?? "basic"} />
       </Card>

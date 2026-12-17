@@ -22,7 +22,7 @@ export default async function AdminSettings() {
           <Field
             label="Plan Destacado · precio mensual (ARS)"
             name="featuredPrice"
-            hint="Aparece arriba de todo, en «Destacados de la semana». Los cambios de precio rigen para quienes elijan el plan de ahora en más; los que ya lo tienen mantienen el suyo."
+            hint="Aparece arriba de todo, en «Destacados del mes», con un cupo máximo de 5 negocios por mes. Los cambios de precio rigen para quienes elijan el plan de ahora en más; los que ya lo tienen mantienen el suyo."
           >
             <input id="featuredPrice" name="featuredPrice" type="number" min={0} step="1" defaultValue={prices.featured} className="input" />
           </Field>

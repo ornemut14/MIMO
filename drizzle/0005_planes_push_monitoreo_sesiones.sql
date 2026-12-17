@@ -59,6 +59,9 @@ CREATE TABLE `push_subscriptions` (
 	CONSTRAINT `push_endpoint_idx` UNIQUE(`endpoint`)
 );
 --> statement-breakpoint
+ALTER TABLE `sessions` ADD `user_agent` varchar(200);--> statement-breakpoint
+ALTER TABLE `sessions` ADD `last_seen_at` datetime;--> statement-breakpoint
+ALTER TABLE `subscriptions` ADD `next_plan` enum('basic','featured') DEFAULT 'basic' NOT NULL;--> statement-breakpoint
 ALTER TABLE `business_reminders` ADD CONSTRAINT `business_reminders_business_id_businesses_id_fk` FOREIGN KEY (`business_id`) REFERENCES `businesses`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `notification_log` ADD CONSTRAINT `notification_log_business_id_businesses_id_fk` FOREIGN KEY (`business_id`) REFERENCES `businesses`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `notification_log` ADD CONSTRAINT `notification_log_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -68,4 +71,5 @@ CREATE INDEX `notif_user_idx` ON `notification_log` (`user_id`,`business_id`);--
 CREATE INDEX `notif_created_idx` ON `notification_log` (`created_at`);--> statement-breakpoint
 CREATE INDEX `views_day_idx` ON `page_views` (`day`);--> statement-breakpoint
 CREATE INDEX `views_created_idx` ON `page_views` (`created_at`);--> statement-breakpoint
-CREATE INDEX `push_user_idx` ON `push_subscriptions` (`user_id`);
+CREATE INDEX `push_user_idx` ON `push_subscriptions` (`user_id`);--> statement-breakpoint
+UPDATE `subscriptions` SET `next_plan` = `plan`;

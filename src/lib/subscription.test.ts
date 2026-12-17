@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { firstChargeDate, periodEndAfterPayment, showsAsFeatured, subscriptionAccess } from "./subscription";
-import { weeklyOrder } from "./plans";
+import { featuredOrder } from "./plans";
 
 const now = new Date("2026-12-16T12:00:00Z");
 const days = (n: number) => new Date(now.getTime() + n * 86_400_000);
@@ -59,10 +59,10 @@ describe("destacados", () => {
     expect(showsAsFeatured({ ...base, status: "canceled", plan: "featured" }, now)).toBe(true);
     expect(showsAsFeatured({ status: "canceled", trialEndsAt: null, currentPeriodEnd: days(-1), plan: "featured" }, now)).toBe(false);
   });
-  it("el orden rota entre semanas pero es estable dentro de la misma", () => {
+  it("el orden rota seguido (cada 6 horas) y es estable dentro de la misma franja", () => {
     const list = Array.from({ length: 8 }, (_, i) => ({ id: i + 1 }));
-    expect(weeklyOrder(list, 10)).toEqual(weeklyOrder(list, 10));
-    expect(weeklyOrder(list, 10).map((x) => x.id)).not.toEqual(weeklyOrder(list, 11).map((x) => x.id));
-    expect(weeklyOrder(list, 10)).toHaveLength(8);
+    expect(featuredOrder(list, 10)).toEqual(featuredOrder(list, 10));
+    expect(featuredOrder(list, 10).map((x) => x.id)).not.toEqual(featuredOrder(list, 11).map((x) => x.id));
+    expect(featuredOrder(list, 10)).toHaveLength(8);
   });
 });
