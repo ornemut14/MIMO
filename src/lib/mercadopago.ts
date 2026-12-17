@@ -95,6 +95,30 @@ export async function changeAmount(preapprovalId: string, amount: number, planNa
 }
 
 /**
+ * El admin cambió los precios: se actualiza el monto de todos los débitos automáticos activos
+ * (rige desde el próximo cobro de cada negocio) y el monto guardado de cada suscripción.
+ * Devuelve cuántos débitos no se pudieron actualizar en Mercado Pago, para avisar.
+ */
+export async function syncPrices(prices: Record<"basic" | "featured", number>, planNames: Record<"basic" | "featured", string>) {
+  const subs = await db.select().from(subscriptions);
+  let failed = 0;
+  for (const s of subs) {
+    const amount = prices[s.nextPlan];
+    if (s.providerRef && s.status === "active" && mercadoPagoEnabled() && Number(s.amount) !== amount) {
+      try {
+        await changeAmount(s.providerRef, amount, planNames[s.nextPlan]);
+      } catch (e) {
+        failed++;
+        console.error("[mercadopago] no se pudo actualizar el monto", s.businessId, e);
+        continue;
+      }
+    }
+    await db.update(subscriptions).set({ amount: String(amount), updatedAt: new Date() }).where(eq(subscriptions.id, s.id));
+  }
+  return failed;
+}
+
+/**
  * Cancela el débito automático: Mercado Pago no vuelve a cobrar.
  * El negocio sigue usando el sistema hasta el final de lo que ya pagó (o de la prueba).
  */
@@ -196,7 +220,8 @@ export async function handleNotification(type: string, id: string) {
       await tx
         .update(subscriptions)
         // Si ya estaba cancelada, el cobro igual se registra pero no se reactiva el débito.
-        .set({ status: sub.status === "canceled" ? "canceled" : "active", currentPeriodEnd: periodEnd, updatedAt: new Date() })
+        // El plan elegido para este cobro (Común o Destacado) rige durante el mes que se acaba de pagar.
+        .set({ status: sub.status === "canceled" ? "canceled" : "active", plan: sub.nextPlan, currentPeriodEnd: periodEnd, updatedAt: new Date() })
         .where(eq(subscriptions.id, sub.id));
     });
   }

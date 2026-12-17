@@ -8,7 +8,7 @@ import { payments, subscriptions } from "@/db/schema";
 import { requireSuperadmin } from "@/lib/auth";
 import { fail, formToObject, zodErrors, type FormState } from "@/lib/form-state";
 import { getSettings, saveSetting } from "@/lib/settings";
-import { changeAmount, mercadoPagoEnabled } from "@/lib/mercadopago";
+import { changeAmount, mercadoPagoEnabled, syncPrices } from "@/lib/mercadopago";
 import { PLANS } from "@/lib/plans";
 import { addDays } from "@/lib/utils";
 
@@ -27,8 +27,14 @@ export async function saveSettingsAction(_: FormState, data: FormData): Promise<
   await saveSetting("plan_basic_price", String(parsed.data.basicPrice));
   await saveSetting("plan_featured_price", String(parsed.data.featuredPrice));
   await saveSetting("trial_days", String(parsed.data.trialDays));
+  // Los precios nuevos rigen en todos lados: landing, registro, panel de cada negocio y débitos automáticos.
+  const failed = await syncPrices(
+    { basic: parsed.data.basicPrice, featured: parsed.data.featuredPrice },
+    { basic: PLANS.basic.name, featured: PLANS.featured.name },
+  );
   refresh();
-  return { ok: true, message: "Guardado. Los cambios de precio se aplican a los negocios que se registren de ahora en más; los actuales mantienen el suyo." };
+  if (failed) return fail(`Precios guardados, pero ${failed} débito(s) de Mercado Pago no se pudieron actualizar. Volvé a guardar en unos minutos.`);
+  return { ok: true, message: "Guardado. Los precios nuevos ya se ven en la landing y en los paneles, y rigen desde el próximo cobro de cada negocio." };
 }
 
 async function getSub(businessId: number) {
@@ -41,7 +47,7 @@ async function getSub(businessId: number) {
 export async function manualPaymentAction(businessId: number, months: number) {
   await requireSuperadmin();
   const sub = await getSub(businessId);
-  const price = sub.amount ? Number(sub.amount) : (await getSettings()).prices[sub.plan];
+  const price = (await getSettings()).prices[sub.nextPlan];
   const now = new Date();
   const base =
     sub.currentPeriodEnd && sub.currentPeriodEnd > now
@@ -60,7 +66,8 @@ export async function manualPaymentAction(businessId: number, months: number) {
       periodEnd: end,
       note: `${months} ${months === 1 ? "mes" : "meses"} registrado a mano`,
     });
-    await tx.update(subscriptions).set({ status: "active", currentPeriodEnd: end, updatedAt: now }).where(eq(subscriptions.id, sub.id));
+    // El pago es por el plan elegido para el próximo mes: pasa a regir ya.
+    await tx.update(subscriptions).set({ status: "active", plan: sub.nextPlan, currentPeriodEnd: end, updatedAt: now }).where(eq(subscriptions.id, sub.id));
   });
   refresh();
 }
@@ -85,13 +92,16 @@ export async function setSubscriptionStatusAction(businessId: number, status: "s
   refresh();
 }
 
-/** Cambia el plan de un negocio (por ejemplo, si paga por fuera). Toma el precio vigente del plan. */
+/**
+ * El admin cambia el plan de un negocio en el acto (por ejemplo, una cortesía o un pago por fuera):
+ * rige ya y también para los próximos cobros.
+ */
 export async function setPlanAction(businessId: number, plan: "basic" | "featured") {
   await requireSuperadmin();
   const sub = await getSub(businessId);
-  if (sub.plan === plan) return;
+  if (sub.plan === plan && sub.nextPlan === plan) return;
   const { prices } = await getSettings();
   if (sub.status === "active" && sub.providerRef && mercadoPagoEnabled()) await changeAmount(sub.providerRef, prices[plan], PLANS[plan].name);
-  await db.update(subscriptions).set({ plan, amount: String(prices[plan]), updatedAt: new Date() }).where(eq(subscriptions.id, sub.id));
+  await db.update(subscriptions).set({ plan, nextPlan: plan, amount: String(prices[plan]), updatedAt: new Date() }).where(eq(subscriptions.id, sub.id));
   refresh();
 }

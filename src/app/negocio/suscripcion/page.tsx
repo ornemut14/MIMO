@@ -21,8 +21,9 @@ async function payAction() {
   "use server";
   const { business, user, role, subscription } = await requireBusiness();
   if (role !== "owner" || !subscription) return;
-  const amount = subscription.amount ? Number(subscription.amount) : (await getSettings()).prices[subscription.plan];
-  const url = await createCheckout(business.id, user.email, amount, PLANS[subscription.plan].name);
+  // Siempre el precio vigente del plan elegido para el próximo cobro.
+  const amount = (await getSettings()).prices[subscription.nextPlan];
+  const url = await createCheckout(business.id, user.email, amount, PLANS[subscription.nextPlan].name);
   redirect(url);
 }
 
@@ -30,13 +31,13 @@ async function choosePlanAction(data: FormData) {
   "use server";
   const { role, subscription } = await requireBusiness();
   const plan = data.get("plan");
-  if (role !== "owner" || !subscription || !isPlan(plan) || plan === subscription.plan) return;
+  if (role !== "owner" || !subscription || !isPlan(plan) || plan === subscription.nextPlan) return;
   const amount = (await getSettings()).prices[plan];
-  // Con débito automático activo, se actualiza el monto en Mercado Pago: rige desde el próximo cobro.
+  // Se elige el plan del PRÓXIMO cobro: el mes ya pagado sigue con su plan hasta que vence.
   if (subscription.status === "active" && subscription.providerRef && mercadoPagoEnabled()) {
     await changeAmount(subscription.providerRef, amount, PLANS[plan].name);
   }
-  await db.update(subscriptions).set({ plan, amount: String(amount), updatedAt: new Date() }).where(eq(subscriptions.id, subscription.id));
+  await db.update(subscriptions).set({ nextPlan: plan, amount: String(amount), updatedAt: new Date() }).where(eq(subscriptions.id, subscription.id));
   refresh();
 }
 
@@ -55,8 +56,12 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
     getSettings(),
     db.select().from(payments).where(eq(payments.businessId, business.id)).orderBy(desc(payments.createdAt)).limit(24),
   ]);
-  const current: PlanId = subscription?.plan ?? "basic";
-  const amount = subscription?.amount ? Number(subscription.amount) : prices[current];
+  const now = new Date();
+  // ¿Hay un mes pagado corriendo? (la prueba gratis no cuenta)
+  const paidUntil = history.find((p) => p.status === "approved" && p.periodEnd && p.periodEnd > now) ? subscription?.currentPeriodEnd : null;
+  const current: PlanId | null = paidUntil ? (subscription?.plan ?? "basic") : null;
+  const next: PlanId = subscription?.nextPlan ?? "basic";
+  const amount = prices[next];
   const owner = role === "owner";
   const mpOn = mercadoPagoEnabled();
   const autoDebit = subscription?.status === "active" && !!subscription.providerRef;
@@ -65,7 +70,10 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Plan y cobro" subtitle="Elegí cómo querés aparecer en la app. Podés cambiar de plan cuando quieras." />
+      <PageHeader
+        title="Plan y cobro"
+        subtitle="Cada mes pagás un plan y rige hasta que vence. Antes del próximo cobro elegís si renovás como Común o como Destacado."
+      />
       {mp === "volver" && (
         <Notice tone="ok">¡Listo! Apenas Mercado Pago lo confirme (suele tardar unos segundos), tu débito automático queda activo.</Notice>
       )}
@@ -74,7 +82,8 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
       <div className="grid gap-4 sm:grid-cols-2">
         {PLAN_IDS.map((id) => {
           const plan = PLANS[id];
-          const mine = id === current;
+          const mine = id === next;
+          const thisMonth = id === current;
           const featured = id === "featured";
           return (
             <div
@@ -89,10 +98,13 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
                 <p className={cn("flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.15em]", featured ? "text-gold" : "text-brand-700")}>
                   {featured && <Crown className="size-4" />} {plan.name}
                 </p>
-                {mine && <Badge tone={featured ? "muted" : "info"}>Tu plan</Badge>}
+                <span className="flex flex-wrap justify-end gap-1.5">
+                  {thisMonth && <Badge tone="ok">Este mes</Badge>}
+                  {mine && <Badge tone={featured ? "muted" : "info"}>{paidUntil || autoDebit ? "Próximo cobro" : "Elegido"}</Badge>}
+                </span>
               </div>
               <p className="mt-3 font-display text-5xl">
-                {fmtMoney(mine ? amount : prices[id])}
+                {fmtMoney(prices[id])}
                 <span className={cn("font-sans text-base", featured ? "text-cream/60" : "text-stone-500")}> / mes</span>
               </p>
               <p className={cn("mt-1 text-sm", featured ? "text-cream/70" : "text-stone-500")}>{plan.tagline}</p>
@@ -111,9 +123,13 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
                     variant={featured ? "primary" : "secondary"}
                     pendingText="Cambiando…"
                   >
-                    {featured ? "Quiero ser Destacado" : "Pasar al plan Común"}
+                    {featured ? "Quiero ser Destacado" : "Elegir plan Común"}
                   </SubmitButton>
-                  {autoDebit && <p className={cn("mt-2 text-center text-xs", featured ? "text-cream/60" : "text-stone-500")}>El nuevo precio rige desde el próximo cobro.</p>}
+                  {(paidUntil || autoDebit) && (
+                    <p className={cn("mt-2 text-center text-xs", featured ? "text-cream/60" : "text-stone-500")}>
+                      Rige desde el próximo cobro{subscription?.currentPeriodEnd ? ` (${fmtDate(subscription.currentPeriodEnd)})` : ""}.
+                    </p>
+                  )}
                 </form>
               )}
             </div>
@@ -121,12 +137,14 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
         })}
       </div>
 
-      {current === "featured" && (
-        <Notice tone={featuredNow ? "ok" : "info"}>
-          {featuredNow
-            ? "Tu negocio aparece en «Destacados de la semana», arriba de todo en Explorar."
-            : "Vas a aparecer en «Destacados de la semana» apenas actives el débito automático."}
+      {featuredNow && (
+        <Notice tone="ok">
+          Tu negocio aparece en «Destacados de la semana», arriba de todo en Explorar, hasta el {fmtDate(subscription?.currentPeriodEnd)}
+          {next === "featured" ? " y sigue después si se renueva el pago." : ". Elegiste el plan Común para el próximo mes."}
         </Notice>
+      )}
+      {!featuredNow && next === "featured" && (
+        <Notice tone="info">Vas a aparecer en «Destacados de la semana» desde que se acredite tu próximo pago como Destacado.</Notice>
       )}
 
       {/* Estado y cobro */}
@@ -166,7 +184,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
             )}
             <SubmitButton size="lg" className="w-full" pendingText="Abriendo Mercado Pago…">
               <CreditCard className="size-5" /> {subscription?.status === "canceled" ? "Reactivar débito automático" : "Cargar tarjeta y activar"} ·{" "}
-              {PLANS[current].name} {fmtMoney(amount)}
+              {PLANS[next].name} {fmtMoney(amount)}
             </SubmitButton>
             <p className="text-center text-xs leading-relaxed text-stone-500">
               Pagás de forma segura con Mercado Pago y se cobra solo cada mes, como Netflix.

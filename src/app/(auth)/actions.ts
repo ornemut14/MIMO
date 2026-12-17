@@ -148,6 +148,7 @@ async function createBusinessFor(userId: number, businessName: string, categoryI
       status: "trialing",
       trialEndsAt: addDays(new Date(), trialDays),
       plan: "basic",
+      nextPlan: "basic",
       amount: String(prices.basic),
     });
   });

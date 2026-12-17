@@ -66,10 +66,10 @@ export default async function AdminBusiness({ params }: PageProps<"/admin/negoci
         </div>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
           <div>
-            <dt className="text-stone-500">Plan</dt>
+            <dt className="text-stone-500">Plan este mes · próximo cobro</dt>
             <dd className="font-medium">
-              {PLANS[sub?.plan ?? "basic"].name}
-              {sub?.amount && <span className="text-stone-500"> · {fmtMoney(sub.amount)}/mes</span>}
+              {PLANS[sub?.plan ?? "basic"].name} · {PLANS[sub?.nextPlan ?? "basic"].name}
+              {sub?.amount && <span className="text-stone-500"> ({fmtMoney(sub.amount)})</span>}
             </dd>
           </div>
           <div>

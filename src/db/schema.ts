@@ -146,9 +146,14 @@ export const subscriptions = mysqlTable("subscriptions", {
   currentPeriodEnd: datetime("current_period_end"),
   /** Referencia de la suscripciÃ³n en Mercado Pago (preapproval), cuando exista. */
   providerRef: varchar("provider_ref", { length: 120 }),
-  /** Plan: "basic" (común) o "featured" (destacado, aparece arriba en Explorar). */
+  /**
+   * Plan del mes pagado: "basic" (común) o "featured" (destacado, aparece arriba en Explorar).
+   * Rige hasta que vence ese mes; con el próximo cobro pasa a ser `nextPlan`.
+   */
   plan: mysqlEnum("plan", ["basic", "featured"]).notNull().default("basic"),
-  /** Precio mensual que paga este negocio por su plan: queda fijo aunque después cambie el precio general. */
+  /** Plan elegido para el próximo cobro (el negocio lo puede cambiar antes de que se debite). */
+  nextPlan: mysqlEnum("next_plan", ["basic", "featured"]).notNull().default("basic"),
+  /** Monto del próximo cobro (precio vigente de `nextPlan`; se actualiza si el admin cambia los precios). */
   amount: decimal("amount", { precision: 12, scale: 2 }),
   updatedAt: datetime("updated_at").notNull().default(now()),
 });
