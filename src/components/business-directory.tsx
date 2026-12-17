@@ -51,7 +51,7 @@ export function BusinessDirectory({
       {others.length > 0 && (
         <section>
           {featured.length > 0 && <h2 className="mb-4 font-display text-3xl">Todos los negocios</h2>}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {others.map((b) => (
               <BusinessTile key={b.id} b={b} />
             ))}

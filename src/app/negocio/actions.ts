@@ -253,7 +253,6 @@ export async function updateBusinessAction(_: FormState, data: FormData): Promis
       address: z.string().trim().max(200).optional(),
       phone: z.string().trim().max(40).optional(),
       instagram: z.string().trim().max(80).optional(),
-      primaryColor: hex,
       isPublic: z.string().optional(),
     })
     .safeParse(formToObject(data));
@@ -280,7 +279,6 @@ export async function updateBusinessAction(_: FormState, data: FormData): Promis
       address: d.address || null,
       phone: d.phone || null,
       instagram: d.instagram?.replace(/^@/, "") || null,
-      primaryColor: d.primaryColor,
       isPublic: d.isPublic === "on",
       logoPath,
     })

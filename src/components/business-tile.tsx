@@ -19,7 +19,7 @@ export function BusinessTile({ b }: { b: BusinessTileData }) {
   return (
     <Link
       href={`/n/${b.slug}`}
-      className="group flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-stone-200 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-stone-900/5"
+      className="group flex min-w-0 items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-stone-200 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-stone-900/5"
     >
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element

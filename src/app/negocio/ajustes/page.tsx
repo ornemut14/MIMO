@@ -112,9 +112,6 @@ export default async function SettingsPage() {
               <Field label="Instagram" name="instagram">
                 <input id="instagram" name="instagram" defaultValue={business.instagram ?? ""} className="input" placeholder="@tunegocio" />
               </Field>
-              <Field label="Color de tu marca" name="primaryColor">
-                <input id="primaryColor" name="primaryColor" type="color" defaultValue={business.primaryColor} className="h-11 w-full cursor-pointer rounded-xl border border-stone-300 bg-white px-2" />
-              </Field>
             </div>
             <Field label="Descripción" name="description">
               <textarea id="description" name="description" rows={3} defaultValue={business.description ?? ""} className="input" placeholder="Contale a tus clientes qué hacés" />

@@ -91,11 +91,14 @@ export default async function ProfilePage() {
         </ActionForm>
       </Card>
 
-      <DeviceList
-        devices={devices.map((d) => ({ ...d, current: d.id === current })).sort((a, b) => Number(b.current) - Number(a.current))}
-        closeOthers={closeOtherSessionsAction}
-        shared={!!membership}
-      />
+      {/* Solo para negocios: el equipo comparte la cuenta en varios celulares. */}
+      {membership && (
+        <DeviceList
+          devices={devices.map((d) => ({ ...d, current: d.id === current })).sort((a, b) => Number(b.current) - Number(a.current))}
+          closeOthers={closeOtherSessionsAction}
+          shared
+        />
+      )}
 
       <InstallButton />
 

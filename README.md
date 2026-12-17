@@ -93,7 +93,7 @@ Reglas:
 
 ### 6. Cuentas y sesiones
 
-- La sesión dura hasta que la persona cierra sesión y puede estar abierta en varios dispositivos. En **Mi perfil → Dispositivos conectados** se ven todos y se pueden cerrar los demás.
+- La sesión dura hasta que la persona cierra sesión y puede estar abierta en varios dispositivos. Los negocios ven en **Mi perfil → Dispositivos conectados** todos los celulares con la cuenta abierta y pueden cerrar los demás (las clientas no ven esta sección).
 - Cualquier usuario puede **borrar su cuenta** desde Mi perfil. Si es dueño de un negocio, se borra también el negocio con sus tarjetas y clientes.
 
 ---
