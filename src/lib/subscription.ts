@@ -46,11 +46,21 @@ export function subscriptionAccess(sub: Sub, now = new Date()): Access {
   return { active: false, label: "Vencida", tone: "bad", daysLeft: d };
 }
 
-export const addMonth = (d: Date) => {
+/**
+ * Suma meses sin pasarse: si el mes de destino no tiene ese día, usa el último
+ * (30/01 + 1 mes = 28/02, no 02/03).
+ */
+export function addMonths(d: Date, months: number) {
   const n = new Date(d);
-  n.setUTCMonth(n.getUTCMonth() + 1);
+  const day = n.getUTCDate();
+  n.setUTCDate(1);
+  n.setUTCMonth(n.getUTCMonth() + months);
+  const last = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 0)).getUTCDate();
+  n.setUTCDate(Math.min(day, last));
   return n;
-};
+}
+
+export const addMonth = (d: Date) => addMonths(d, 1);
 
 /**
  * Cuándo hacer el primer débito al cargar la tarjeta: cuando termina lo que ya tiene
@@ -78,4 +88,21 @@ export function showsAsFeatured(sub: (NonNullable<Sub> & { plan: "basic" | "feat
   if (!sub || sub.plan !== "featured") return false;
   if (sub.status !== "active" && sub.status !== "canceled") return false;
   return subscriptionAccess(sub, now).active;
+}
+
+/**
+ * ¿Tiene un mes pagado corriendo? Mientras dure, el plan no cambia: lo que elija el negocio
+ * se aplica recién cuando vence, con el próximo cobro.
+ */
+export function paidMonthRunning(sub: Sub, now = new Date()) {
+  if (!sub || (sub.status !== "active" && sub.status !== "canceled")) return false;
+  return !!sub.currentPeriodEnd && sub.currentPeriodEnd > now;
+}
+
+/** Eligió Destacado para el mes que viene: tiene reservado uno de los lugares desde ahora. */
+export function reservesNextFeatured(
+  sub: (NonNullable<Sub> & { plan: "basic" | "featured"; nextPlan: "basic" | "featured" }) | null,
+  now = new Date(),
+) {
+  return !!sub && sub.plan === "basic" && sub.nextPlan === "featured" && paidMonthRunning(sub, now);
 }

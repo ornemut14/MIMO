@@ -12,6 +12,7 @@ import { syncPrices } from "@/lib/mercadopago";
 import { PLANS } from "@/lib/plans";
 import { requestFeaturedPlan, switchToBasicPlan, syncFeaturedQueue } from "@/lib/featured";
 import { addDays } from "@/lib/utils";
+import { addMonths } from "@/lib/subscription";
 
 export async function saveSettingsAction(_: FormState, data: FormData): Promise<FormState> {
   await requireSuperadmin();
@@ -56,8 +57,7 @@ export async function manualPaymentAction(businessId: number, months: number) {
       : sub.status === "trialing" && sub.trialEndsAt && sub.trialEndsAt > now
         ? sub.trialEndsAt
         : now;
-  const end = new Date(base);
-  end.setUTCMonth(end.getUTCMonth() + months);
+  const end = addMonths(base, months);
   await db.transaction(async (tx) => {
     await tx.insert(payments).values({
       businessId,
@@ -103,7 +103,7 @@ export async function setPlanAction(businessId: number, plan: "basic" | "feature
   await requireSuperadmin();
   const sub = await getSub(businessId);
   if (sub.plan === plan && sub.nextPlan === plan) return;
-  if (plan === "featured") await requestFeaturedPlan(businessId);
+  if (plan === "featured") await requestFeaturedPlan(businessId, { immediate: true });
   else await switchToBasicPlan(businessId);
   refresh();
 }

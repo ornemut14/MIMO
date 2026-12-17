@@ -10,7 +10,7 @@ import { cancelSubscription, createCheckout, mercadoPagoEnabled } from "@/lib/me
 import { FEATURED_LIMIT, PLANS, PLAN_IDS, isPlan, type PlanId } from "@/lib/plans";
 import { getBusinessWaitlist, getFeaturedSnapshot, requestFeaturedPlan, switchToBasicPlan, syncFeaturedQueue } from "@/lib/featured";
 import { getSettings } from "@/lib/settings";
-import { firstChargeDate, showsAsFeatured } from "@/lib/subscription";
+import { firstChargeDate, paidMonthRunning, reservesNextFeatured, showsAsFeatured } from "@/lib/subscription";
 import { cn, fmtDate, fmtMoney } from "@/lib/utils";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
@@ -62,8 +62,8 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
     getFeaturedSnapshot(now),
     getBusinessWaitlist(business.id, now),
   ]);
-  // ¿Hay un mes pagado corriendo? (la prueba gratis no cuenta)
-  const paidUntil = history.find((p) => p.status === "approved" && p.periodEnd && p.periodEnd > now) ? subscription?.currentPeriodEnd : null;
+  // ¿Hay un mes pagado corriendo? Mientras dure, el plan no cambia: lo elegido rige cuando vence.
+  const paidUntil = paidMonthRunning(subscription ?? null, now) ? subscription?.currentPeriodEnd : null;
   const current: PlanId | null = paidUntil ? (subscription?.plan ?? "basic") : null;
   const next: PlanId = subscription?.nextPlan ?? "basic";
   const amount = prices[next];
@@ -72,7 +72,8 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
   const autoDebit = subscription?.status === "active" && !!subscription.providerRef;
   const nextCharge = subscription ? firstChargeDate(subscription) : null;
   const featuredNow = showsAsFeatured(subscription ?? null);
-  const featuredFull = featuredSpots.spotsLeft <= 0;
+  const reserved = reservesNextFeatured(subscription ?? null, now);
+  const featuredFull = featuredSpots.spotsLeft <= 0 && !reserved;
   const hasOffer = !!waitlist?.offerActive;
   const waitlisted = waitlist?.status === "waiting";
 
@@ -82,6 +83,12 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
         title="Plan y cobro"
         subtitle={`Cada mes pagás un plan y rige hasta que vence. Antes del próximo cobro elegís si renovás como Común o como Destacado (solo ${FEATURED_LIMIT} lugares por mes).`}
       />
+      {paidUntil && (
+        <Notice tone="info">
+          Tu mes como <b>{PLANS[current ?? "basic"].name}</b> está pagado hasta el <b>{fmtDate(paidUntil)}</b> y no se puede cambiar antes. Lo que
+          elijas ahora se aplica recién cuando vence, con el próximo cobro.
+        </Notice>
+      )}
       {mp === "volver" && (
         <Notice tone="ok">¡Listo! Apenas Mercado Pago lo confirme (suele tardar unos segundos), tu débito automático queda activo.</Notice>
       )}
@@ -137,7 +144,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
                     featuredFull ? "bg-red-400/20 text-red-100" : "bg-gold/20 text-gold",
                   )}
                 >
-                  Cupo: {featuredSpots.occupied} de {featuredSpots.limit} ocupados{featuredFull ? " · completo este mes" : ""}
+                  Cupo: {featuredSpots.occupied} de {featuredSpots.limit} ocupados o reservados{featuredFull ? " · completo" : ""}
                 </p>
               )}
               <ul className="mt-5 flex-1 space-y-2 text-sm">
@@ -157,16 +164,25 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
                   <SubmitButton
                     className={cn("w-full", featured && "bg-gold text-brand-900 hover:bg-brand-200")}
                     variant={featured ? "primary" : "secondary"}
-                    pendingText={featured ? (featuredFull && !hasOffer ? "Anotando…" : "Activando…") : "Cambiando…"}
+                    pendingText={featured ? (featuredFull && !hasOffer ? "Anotando…" : paidUntil ? "Reservando…" : "Activando…") : "Cambiando…"}
                   >
                     {featured
                       ? featuredFull && !hasOffer
                         ? "Anotarme en lista de prioridad"
-                        : hasOffer
-                          ? "Activar mi lugar exclusivo"
-                          : "Quiero ser Destacado"
-                      : "Elegir plan Común"}
+                        : paidUntil
+                          ? "Renovar como Destacado"
+                          : hasOffer
+                            ? "Activar mi lugar exclusivo"
+                            : "Quiero ser Destacado"
+                      : paidUntil
+                        ? "Renovar como Común"
+                        : "Elegir plan Común"}
                   </SubmitButton>
+                  {featured && paidUntil && !(featuredFull && !hasOffer) && (
+                    <p className="mt-2 text-center text-xs leading-relaxed text-cream/70">
+                      Te reservamos el lugar y sos Destacado desde el {fmtDate(paidUntil)}, cuando se acredite el pago.
+                    </p>
+                  )}
                   {featured && featuredFull && !hasOffer && (
                     <p className="mt-2 text-center text-xs leading-relaxed text-cream/70">
                       No quedan exclusivos por este mes. Quedás en la lista de prioridad para el mes siguiente.
@@ -175,13 +191,8 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
                   {featured && hasOffer && (
                     <p className="mt-2 text-center text-xs text-cream/70">Lugar guardado hasta el {fmtDate(waitlist?.offerExpiresAt)}.</p>
                   )}
-                  {!featured && current === "featured" && (
-                    <p className="mt-2 text-center text-xs text-stone-500">
-                      Seguís Destacado hasta el {fmtDate(subscription?.currentPeriodEnd)}; desde el próximo cobro pagás el Común.
-                    </p>
-                  )}
-                  {!featured && current !== "featured" && autoDebit && (
-                    <p className="mt-2 text-center text-xs text-stone-500">El nuevo precio rige desde el próximo cobro.</p>
+                  {!featured && paidUntil && (
+                    <p className="mt-2 text-center text-xs text-stone-500">Se aplica cuando vence tu mes, el {fmtDate(paidUntil)}.</p>
                   )}
                 </form>
               ))}
@@ -194,6 +205,12 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
         <Notice tone="ok">
           Tu negocio aparece en «Destacados del mes», arriba de todo en Explorar, hasta el {fmtDate(subscription?.currentPeriodEnd)}
           {next === "featured" ? " y sigue después si se renueva el pago." : ". Elegiste el plan Común para el próximo mes: ahí se libera tu lugar."}
+        </Notice>
+      )}
+      {reserved && (
+        <Notice tone="ok">
+          Elegiste Destacado para el próximo mes: tu lugar en «Destacados del mes» está reservado y vas a aparecer desde el {fmtDate(paidUntil)},
+          cuando se acredite el pago.
         </Notice>
       )}
       {!featuredNow && subscription?.plan === "featured" && (

@@ -8,7 +8,7 @@ import { changeAmount, mercadoPagoEnabled } from "./mercadopago";
 import { FEATURED_LIMIT, PLANS } from "./plans";
 import { getSettings } from "./settings";
 import { logError } from "./monitor";
-import { showsAsFeatured } from "./subscription";
+import { paidMonthRunning, reservesNextFeatured, showsAsFeatured } from "./subscription";
 import { fmtDate } from "./utils";
 
 /** Horas que se guarda un lugar liberado (o una reserva por pago pendiente) para el negocio. */
@@ -39,8 +39,24 @@ export type FeaturedSnapshot = {
   spotsLeft: number;
   holders: number;
   offers: number;
+  /** Negocios que eligieron Destacado para cuando venza su mes pagado (lugar reservado). */
+  reserved: number;
   waiting: number;
 };
+
+/** Negocios con un lugar reservado para cuando venza su mes pagado como Común. */
+async function reservedIds(now: Date) {
+  const rows = await db
+    .select()
+    .from(subscriptions)
+    .where(and(eq(subscriptions.plan, "basic"), eq(subscriptions.nextPlan, "featured")))
+    .orderBy(asc(subscriptions.id));
+  return {
+    ids: new Set(rows.filter((s) => reservesNextFeatured(s, now)).map((s) => s.businessId)),
+    // Eligieron Destacado pero su mes pagado ya terminó sin renovarse: pierden la reserva.
+    stale: rows.filter((s) => !reservesNextFeatured(s, now) && s.status !== "active"),
+  };
+}
 
 /** Estado actual de los cupos (sin modificar nada). */
 export async function getFeaturedSnapshot(now = new Date()): Promise<FeaturedSnapshot> {
@@ -56,7 +72,8 @@ export async function getFeaturedSnapshot(now = new Date()): Promise<FeaturedSna
     if (holderIds.has(row.businessId)) continue;
     if (row.offerExpiresAt && row.offerExpiresAt > now) offerIds.add(row.businessId);
   }
-  const occupied = new Set([...holderIds, ...offerIds]).size;
+  const reserved = (await reservedIds(now)).ids;
+  const occupied = new Set([...holderIds, ...offerIds, ...reserved]).size;
   const [waiting] = await db.select({ n: count() }).from(featuredWaitlist).where(eq(featuredWaitlist.status, "waiting"));
   return {
     limit: FEATURED_LIMIT,
@@ -64,6 +81,7 @@ export async function getFeaturedSnapshot(now = new Date()): Promise<FeaturedSna
     spotsLeft: Math.max(0, FEATURED_LIMIT - occupied),
     holders: holderIds.size,
     offers: offerIds.size,
+    reserved: reserved.size,
     waiting: Number(waiting?.n ?? 0),
   };
 }
@@ -91,6 +109,7 @@ export type FeaturedSyncResult = {
   spotsLeft: number;
   holders: number;
   offers: number;
+  reserved: number;
   waiting: number;
   notified: number;
   downgraded: number;
@@ -137,10 +156,16 @@ export async function syncFeaturedQueue(now = new Date()): Promise<FeaturedSyncR
       .where(eq(subscriptions.id, sub.id));
   }
 
+  // Reservas para el mes que viene: las vencidas sin pagar se liberan.
+  const { ids: reserved, stale } = await reservedIds(now);
+  for (const sub of stale) {
+    await db.update(subscriptions).set({ nextPlan: "basic", amount: String(prices.basic), updatedAt: now }).where(eq(subscriptions.id, sub.id));
+  }
+
   // Revisar cada fila de la lista: reclamada, vencida u oferta vigente.
   const activeOffers = new Set<number>();
   for (const row of waitRows) {
-    if (holderIds.has(row.businessId)) {
+    if (holderIds.has(row.businessId) || reserved.has(row.businessId)) {
       if (row.status !== "claimed") {
         await db.update(featuredWaitlist).set({ status: "claimed", updatedAt: now }).where(eq(featuredWaitlist.id, row.id));
       }
@@ -155,7 +180,7 @@ export async function syncFeaturedQueue(now = new Date()): Promise<FeaturedSyncR
     }
   }
 
-  let occupied = new Set([...holderIds, ...activeOffers]).size;
+  let occupied = new Set([...holderIds, ...activeOffers, ...reserved]).size;
   let notified = 0;
 
   while (occupied < FEATURED_LIMIT) {
@@ -185,6 +210,7 @@ export async function syncFeaturedQueue(now = new Date()): Promise<FeaturedSyncR
     spotsLeft: Math.max(0, FEATURED_LIMIT - occupied),
     holders: holderIds.size,
     offers,
+    reserved: reserved.size,
     waiting: Number(waiting?.n ?? 0),
     notified,
     downgraded: toDowngrade.length,
@@ -231,10 +257,12 @@ async function reserveSpotForPayment(
 
 /**
  * Intenta pasar un negocio al plan Destacado.
- * - Si hay lugar (o tiene una oferta vigente), lo activa.
- * - Si los 5 lugares están ocupados, lo anota en la lista de prioridad para el mes siguiente.
+ * - Si los 5 lugares están ocupados, lo anota en la lista de prioridad.
+ * - Si hay lugar y tiene un mes pagado corriendo, el cambio se aplica recién cuando vence:
+ *   se le reserva el lugar y el próximo cobro pasa a ser de Destacado ("scheduled").
+ * - Si no tiene un mes pagado (prueba, vencido) o lo pide el admin (`immediate`), se activa ya.
  */
-export async function requestFeaturedPlan(businessId: number): Promise<"featured" | "waitlisted"> {
+export async function requestFeaturedPlan(businessId: number, opts: { immediate?: boolean } = {}): Promise<"featured" | "scheduled" | "waitlisted"> {
   const now = new Date();
   await syncFeaturedQueue(now);
 
@@ -250,9 +278,16 @@ export async function requestFeaturedPlan(businessId: number): Promise<"featured
   const hasOffer = waitRow?.status === "notified" && !!waitRow.offerExpiresAt && waitRow.offerExpiresAt > now;
   const snapshot = await getFeaturedSnapshot(now);
 
-  if (!hasOffer && snapshot.spotsLeft <= 0) {
+  if (!hasOffer && snapshot.spotsLeft <= 0 && !reservesNextFeatured(sub, now)) {
     await joinFeaturedWaitlist(businessId, waitRow, now);
     return "waitlisted";
+  }
+
+  if (!opts.immediate && paidMonthRunning(sub, now)) {
+    // Respeta el mes ya pagado como Común: Destacado desde el próximo cobro, con el lugar reservado.
+    await setNextCharge(sub, "featured");
+    await syncFeaturedQueue(now);
+    return "scheduled";
   }
 
   // Si todavía no ocuparía el lugar por sí mismo (prueba vencida, suscripción cancelada, etc.),
@@ -285,17 +320,23 @@ async function setNextCharge(sub: typeof subscriptions.$inferSelect, plan: "basi
 
 /**
  * Pasa un negocio al plan Común y libera su lugar (si tenía).
- * `atNextCharge` (lo que elige el negocio): si ya pagó el mes como Destacado, lo sigue siendo hasta
- * que vence y pasa a Común con el próximo cobro. Sin esa opción (el admin), el cambio es en el acto.
+ * `atNextCharge` (lo que elige el negocio): con un mes pagado corriendo, el plan no cambia hasta
+ * que vence; pasa a Común con el próximo cobro. Sin esa opción (el admin), el cambio es en el acto.
  */
 export async function switchToBasicPlan(businessId: number, opts: { atNextCharge?: boolean } = {}) {
   const now = new Date();
   const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.businessId, businessId)).limit(1);
   if (!sub) throw new Error("Sin suscripción");
   if (sub.plan === "basic" && sub.nextPlan === "basic") return;
-  const paidMonthRunning = sub.plan === "featured" && showsAsFeatured(sub, now);
-  if (opts.atNextCharge && paidMonthRunning) {
+  if (opts.atNextCharge && paidMonthRunning(sub, now)) {
+    // Respeta el mes ya pagado: pasa a Común desde el próximo cobro. Si había reservado
+    // Destacado para el mes que viene, libera esa reserva.
     await setNextCharge(sub, "basic");
+    await db
+      .update(featuredWaitlist)
+      .set({ status: "canceled", updatedAt: now })
+      .where(and(eq(featuredWaitlist.businessId, businessId), inArray(featuredWaitlist.status, ["waiting", "notified"])));
+    await syncFeaturedQueue(now);
     return;
   }
   const { prices } = await getSettings();

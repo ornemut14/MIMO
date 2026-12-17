@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstChargeDate, periodEndAfterPayment, showsAsFeatured, subscriptionAccess } from "./subscription";
+import { addMonths, firstChargeDate, paidMonthRunning, periodEndAfterPayment, reservesNextFeatured, showsAsFeatured, subscriptionAccess } from "./subscription";
 import { featuredOrder } from "./plans";
 
 const now = new Date("2026-12-16T12:00:00Z");
@@ -64,5 +64,36 @@ describe("destacados", () => {
     expect(featuredOrder(list, 10)).toEqual(featuredOrder(list, 10));
     expect(featuredOrder(list, 10).map((x) => x.id)).not.toEqual(featuredOrder(list, 11).map((x) => x.id));
     expect(featuredOrder(list, 10)).toHaveLength(8);
+  });
+});
+
+describe("cambio de plan solo al vencer lo pagado", () => {
+  const now = new Date("2027-01-10T12:00:00Z");
+  const end = new Date("2027-01-30T12:00:00Z");
+  const base = { trialEndsAt: null, currentPeriodEnd: end };
+  it("con un mes pagado corriendo no se cambia en el acto", () => {
+    expect(paidMonthRunning({ ...base, status: "active" }, now)).toBe(true);
+    expect(paidMonthRunning({ ...base, status: "canceled" }, now)).toBe(true);
+  });
+  it("en la prueba o con el mes vencido, sí", () => {
+    expect(paidMonthRunning({ status: "trialing", trialEndsAt: end, currentPeriodEnd: null }, now)).toBe(false);
+    expect(paidMonthRunning({ ...base, status: "active" }, new Date("2027-02-01T00:00:00Z"))).toBe(false);
+    expect(paidMonthRunning({ ...base, status: "past_due" }, now)).toBe(false);
+  });
+  it("quien eligió Destacado para el mes que viene reserva su lugar", () => {
+    expect(reservesNextFeatured({ ...base, status: "active", plan: "basic", nextPlan: "featured" }, now)).toBe(true);
+    expect(reservesNextFeatured({ ...base, status: "active", plan: "featured", nextPlan: "featured" }, now)).toBe(false);
+    expect(reservesNextFeatured({ ...base, status: "active", plan: "basic", nextPlan: "featured" }, new Date("2027-02-05T00:00:00Z"))).toBe(false);
+  });
+});
+
+describe("sumar meses", () => {
+  it("si el mes siguiente no tiene ese día, usa el último", () => {
+    expect(addMonths(new Date("2027-01-30T12:00:00Z"), 1).toISOString()).toBe("2027-02-28T12:00:00.000Z");
+    expect(addMonths(new Date("2028-01-31T12:00:00Z"), 1).toISOString()).toBe("2028-02-29T12:00:00.000Z");
+  });
+  it("los días comunes no cambian", () => {
+    expect(addMonths(new Date("2027-03-15T12:00:00Z"), 1).toISOString()).toBe("2027-04-15T12:00:00.000Z");
+    expect(addMonths(new Date("2027-11-30T12:00:00Z"), 3).toISOString()).toBe("2028-02-29T12:00:00.000Z");
   });
 });
