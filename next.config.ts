@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   // Casi todas las pantallas dependen del usuario que inició sesión: se renderizan
   // en cada pedido. Más simple de razonar que la caché de componentes.
   cacheComponents: false,
-  // Genera un servidor autocontenido para Docker (.next/standalone).
-  output: "standalone",
+  // Genera un servidor autocontenido para Docker (.next/standalone). En Vercel no hace falta.
+  output: process.env.VERCEL ? undefined : "standalone",
   poweredByHeader: false,
   experimental: {
     // Logos de hasta 2 MB en los formularios.

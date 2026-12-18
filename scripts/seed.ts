@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import { categories, settings, users } from "../src/db/schema";
+import { databaseCredentials } from "../src/db/connection";
 
 const CATEGORIES = [
   ["peluqueria", "Peluquería"],
@@ -24,7 +25,7 @@ const CATEGORIES = [
 ] as const;
 
 async function main() {
-  const conn = await mysql.createConnection({ uri: process.env.DATABASE_URL!, timezone: "Z" });
+  const conn = await mysql.createConnection({ ...databaseCredentials(), timezone: "Z" });
   await conn.query("SET time_zone = '+00:00'");
   const db = drizzle(conn);
 

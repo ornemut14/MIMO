@@ -19,12 +19,13 @@ Es un **SaaS multi-negocio**: muchos negocios usan la misma plataforma, cada uno
 5. [Variables de entorno](#variables-de-entorno)
 6. [Comandos](#comandos)
 7. [Base de datos y migraciones](#base-de-datos-y-migraciones)
-8. [Producción con Docker](#producción-con-docker)
-9. [Mercado Pago](#mercado-pago)
-10. [Avisos push y tareas programadas](#avisos-push-y-tareas-programadas)
-11. [Estructura del código](#estructura-del-código)
-12. [Cómo trabajamos (git)](#cómo-trabajamos-git)
-13. [Pendiente](#pendiente)
+8. [Producción en Vercel](#producción-en-vercel)
+9. [Producción con Docker](#producción-con-docker)
+10. [Mercado Pago](#mercado-pago)
+11. [Avisos push y tareas programadas](#avisos-push-y-tareas-programadas)
+12. [Estructura del código](#estructura-del-código)
+13. [Cómo trabajamos (git)](#cómo-trabajamos-git)
+14. [Pendiente](#pendiente)
 
 ---
 
@@ -154,6 +155,8 @@ Están todas, comentadas, en [`.env.example`](.env.example). **Nunca subas el `.
 | Variable | Para qué | ¿Obligatoria? |
 | --- | --- | --- |
 | `DATABASE_URL` | Conexión a MySQL | Sí |
+| `DATABASE_CA` | Certificado CA de la base en la nube (texto PEM): la conexión va cifrada y verificada | Con Aiven u otra base en la nube |
+| `BLOB_READ_WRITE_TOKEN` | Guarda los logos en Vercel Blob (Vercel la carga sola al conectar el store) | En Vercel |
 | `APP_NAME`, `APP_SLOGAN` | Nombre y frase de la plataforma | Sí |
 | `APP_URL` | URL pública sin barra final (links de los mails, QR, Mercado Pago) | Sí |
 | `SMTP_*`, `MAIL_FROM` | Correo saliente | En producción |
@@ -203,6 +206,44 @@ Tablas principales:
 
 ---
 
+## Producción en Vercel
+
+**Sitio publicado:** https://mimo-blue-iota.vercel.app (proyecto `mimo` en la cuenta de Vercel `ornemut14`).
+
+| Pieza | Dónde está |
+| --- | --- |
+| App | Vercel, región `iad1` (Washington) |
+| Base de datos | Aiven, MySQL 8 (servicio `mimobd`, en Nueva York, al lado de Vercel) |
+| Logos | Vercel Blob, store `mimo-logos` (público) |
+| Tareas automáticas | Cron de Vercel una vez por día (`vercel.json` → `GET /api/cron/recordatorios`) |
+
+Variables cargadas en Vercel (Settings → Environment Variables, entorno *Production*): `DATABASE_URL`, `DATABASE_CA`, `BLOB_READ_WRITE_TOKEN`, `APP_URL`, `APP_NAME`, `APP_SLOGAN`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`. Faltan las de correo (`SMTP_*`, `MAIL_FROM`) y las de Mercado Pago.
+
+Qué cambia en Vercel respecto de un servidor propio (el código lo detecta solo con la variable `VERCEL`):
+
+- **Logos:** el disco no se conserva entre pedidos, así que van a Vercel Blob (`src/lib/uploads.ts`).
+- **Tiempo real:** Vercel corre varias copias de la app, así que `/api/stream` además revisa la base cada 4 segundos; el sello le llega igual a la clienta aunque lo cargue otro servidor. Cada conexión dura hasta 5 minutos y el navegador se reconecta solo.
+- **Tareas de cada hora:** no hay un proceso prendido todo el tiempo; las dispara el cron diario. Con el plan Pro de Vercel se puede pasar a cada hora en `vercel.json`.
+- **Conexiones a la base:** cada copia abre pocas (3) para no agotar las de Aiven.
+
+Cómo desplegar:
+
+```bash
+npx vercel login              # una vez por compu
+npx vercel link               # vincula la carpeta al proyecto mimo
+npx vercel deploy --prod      # sube y publica
+```
+
+Migraciones y datos iniciales en la base de producción, desde tu compu, con los datos de Aiven en un archivo `.env.produccion` (no se sube a git) y el certificado en `ca.pem`:
+
+```bash
+set -a && . ./.env.produccion && set +a   # carga DATABASE_URL y DATABASE_CA
+npx drizzle-kit migrate                   # crea o actualiza las tablas
+SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… npx tsx scripts/seed.ts
+```
+
+> **Plan de Vercel:** el plan gratis (Hobby) es solo para uso no comercial. Para cobrarles a los negocios hace falta Vercel Pro.
+
 ## Producción con Docker
 
 ```bash
@@ -241,7 +282,7 @@ Cómo funciona por dentro:
 ## Avisos push y tareas programadas
 
 1. Generá las claves con `npx web-push generate-vapid-keys` y copialas en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`. Poné un mail de contacto en `VAPID_SUBJECT`.
-2. Listo. El servidor corre **cada hora** (`src/lib/scheduler.ts`, arrancado desde `src/instrumentation.ts`):
+2. Listo. En un servidor propio corre **cada hora** (en Vercel, una vez por día con el cron de `vercel.json`) (`src/lib/scheduler.ts`, arrancado desde `src/instrumentation.ts`):
    - los **cupos de Destacados**: libera los vencidos, aplica los planes renovados y avisa a la lista de prioridad;
    - los **recordatorios a clientas**;
    - los **avisos de vencimiento** del plan a los dueños, por mail y push.
@@ -305,7 +346,8 @@ public/sw.js            service worker (app instalable y avisos push)
 ## Pendiente
 
 - Probar Mercado Pago con credenciales reales.
-- Servidor con HTTPS y SMTP real.
+- Correo real (SMTP) en producción: sin eso no llegan los mails de confirmación ni de recuperar contraseña.
+- Pasar Vercel a Pro antes de cobrar, y Aiven al plan que corresponda cuando termine la prueba.
 - Ubicación más precisa (ciudad o mapa; hoy es por provincia).
 - Turnos y servicios.
 - Textos legales revisados por un profesional (los de `/terminos` y `/privacidad` son una base).

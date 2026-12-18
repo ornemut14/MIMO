@@ -44,3 +44,6 @@ next-env.d.ts
 # archivos subidos por los negocios (logos)
 /storage/
 .eslintcache
+
+# Certificados de bases de datos en la nube
+*.pem

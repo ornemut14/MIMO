@@ -1,7 +1,8 @@
 import type { CardView } from "./loyalty";
 import type { StampCardProps } from "@/components/stamp-card";
 
-export const logoUrl = (path: string | null | undefined) => (path ? `/uploads/${path}` : null);
+/** Un logo guardado en Vercel Blob ya es una URL completa; uno en disco se sirve desde /uploads. */
+export const logoUrl = (path: string | null | undefined) => (!path ? null : /^https?:\/\//.test(path) ? path : `/uploads/${path}`);
 
 /** Datos de una tarjeta de la base → props del componente visual. */
 export function cardProps(v: CardView): StampCardProps {

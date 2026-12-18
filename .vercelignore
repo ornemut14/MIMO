@@ -1,0 +1,9 @@
+# Lo que nunca se sube a Vercel al desplegar desde la terminal.
+.env*
+!.env.example
+*.pem
+docs
+storage
+node_modules
+.next
+tsconfig.tsbuildinfo
