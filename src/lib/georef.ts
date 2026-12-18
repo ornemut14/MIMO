@@ -90,7 +90,7 @@ export async function findLocality(provinceSlug: string, city: string) {
   return list.find((l) => fold(l.name) === n) ?? list[0] ?? null;
 }
 
-/** De coordenadas a ciudad y provincia (para «usar mi ubicación»). */
+/** De coordenadas a ciudad y provincia (para «usar mi ubicación» y «Cerca mío»). */
 export async function locate(lat: number, lng: number) {
   if (!isInArgentina({ lat, lng })) return null;
   const data = await get<{

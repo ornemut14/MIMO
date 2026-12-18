@@ -8,6 +8,7 @@ import { DirectoryFilters } from "@/components/directory-filters";
 import { ClientProvincePicker } from "@/components/province-picker";
 import { NearMeButton } from "@/components/near-me";
 import { parseNear } from "@/lib/geo";
+import { locate } from "@/lib/georef";
 
 export const metadata: Metadata = { title: "Explorar negocios" };
 
@@ -16,8 +17,10 @@ export default async function ExplorePage({ searchParams }: PageProps<"/billeter
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : undefined;
   const category = typeof sp.rubro === "string" ? sp.rubro : undefined;
-  const province = user.province ?? undefined;
   const near = parseNear(sp.cerca);
+  // «Cerca mío»: los negocios de la provincia donde está ahora la clienta, por distancia.
+  const here = near ? await locate(near.lat, near.lng) : null;
+  const province = (near ? here?.province : user.province) ?? undefined;
   const cerca = near ? `${near.lat},${near.lng}` : undefined;
   const [list, cats] = await Promise.all([listPublicBusinesses({ q, category, province, near }), listCategories()]);
   const provinceLabel = provinceName(province);
@@ -33,7 +36,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/billeter
             <MapPin className="size-4 text-brand-600" />
             {near ? (
               <>
-                Mostrando los negocios <b className="text-stone-900">más cerca tuyo</b>
+                Negocios de <b className="text-stone-900">{provinceLabel ?? "tu zona"}</b>, del más cercano al más lejano
               </>
             ) : provinceLabel ? (
               <>
@@ -58,7 +61,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/billeter
           filtering={!!(q || category || province)}
           near={!!near}
           emptyMessage={
-            province && !near && !q && !category
+            province && !q && !category
               ? `Todavía no hay negocios adheridos en ${provinceName(province)}.`
               : undefined
           }

@@ -10,7 +10,7 @@ import { distanceKm, type LatLng } from "./geo";
  * Negocios visibles en "Explorar": públicos, con suscripción vigente y algún programa activo.
  * Separa los del plan Destacado (con el pago al día o en la prueba de la promoción de lanzamiento),
  * que van arriba y rotan de orden varias veces al día.
- * Con `near` («Cerca mío») se ignora la provincia y todo se ordena por distancia.
+ * Con `near` («Cerca mío») todo se ordena por distancia (la página pasa como provincia la de la clienta).
  */
 export async function listPublicBusinesses(opts: { q?: string; category?: string; province?: string; near?: LatLng | null } = {}) {
   const now = new Date();
@@ -53,7 +53,7 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
         )`,
         opts.q ? like(businesses.name, `%${opts.q.replace(/[%_]/g, "")}%`) : undefined,
         opts.category ? eq(categories.slug, opts.category) : undefined,
-        opts.province && !opts.near ? eq(businesses.province, opts.province) : undefined,
+        opts.province ? eq(businesses.province, opts.province) : undefined,
       ),
     )
     .orderBy(

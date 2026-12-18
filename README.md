@@ -96,7 +96,7 @@ Reglas:
 ### 6. Ubicación y «Cerca mío»
 
 - **El negocio** carga su provincia y su ciudad en el registro y en **Ajustes → Ubicación del local**. La ciudad se elige de la lista oficial de localidades de **Georef** (el servicio de datos geográficos del Estado: `apis.datos.gob.ar/georef`, gratis y sin clave). Si la escribe a mano, el servidor busca sus coordenadas. Con **«Estoy en el local: usar mi ubicación»** guarda la ubicación exacta del local desde el celular.
-- **La clienta** toca **«Cerca mío»** en Explorar (o en `/negocios`). El navegador le pide permiso y los negocios se ordenan del más cercano al más lejano, con la distancia («a 2,3 km»). Su ubicación **no se guarda**: viaja redondeada (~100 m) en la dirección de la página. Si ya dio permiso, la próxima vez se aplica sola; con la cruz se quita.
+- **La clienta** toca **«Cerca mío»** en Explorar (o en `/negocios`). El navegador le pide permiso, se detecta en qué provincia está (con Georef) y se muestran **solo los negocios de esa provincia**, del más cercano al más lejano, con la distancia («a 2,3 km»). Si no se puede detectar la provincia, se muestran todos por distancia. Su ubicación **no se guarda**: viaja redondeada (~100 m) en la dirección de la página. Si ya dio permiso, la próxima vez se aplica sola; con la cruz se quita.
 - Los negocios sin ciudad cargada aparecen al final. El inicio del panel le recuerda al negocio que la complete.
 - Código: `src/lib/geo.ts` (distancias), `src/lib/georef.ts` (localidades, con caché de una semana), `src/app/api/localidades`, `src/components/location-fields.tsx` y `src/components/near-me.tsx`. La cabecera `Permissions-Policy` de `next.config.ts` permite la ubicación solo al propio sitio.
 

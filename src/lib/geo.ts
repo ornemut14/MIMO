@@ -31,7 +31,8 @@ export function distanceKm(a: LatLng, b: LatLng) {
 
 /** «a 450 m», «a 2,3 km», «a 18 km». */
 export function fmtDistance(km: number) {
-  if (km < 1) return `a ${Math.max(100, Math.round((km * 1000) / 50) * 50)} m`;
+  const meters = Math.max(100, Math.round((km * 1000) / 50) * 50);
+  if (meters < 1000) return `a ${meters} m`;
   if (km < 10) return `a ${km.toFixed(1).replace(".", ",")} km`;
   return `a ${Math.round(km).toLocaleString("es-AR")} km`;
 }
