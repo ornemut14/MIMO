@@ -216,8 +216,9 @@ Tablas principales:
 | Base de datos | Aiven, MySQL 8 (servicio `mimobd`, en Nueva York, al lado de Vercel) |
 | Logos | Vercel Blob, store `mimo-logos` (público) |
 | Tareas automáticas | Cron de Vercel una vez por día (`vercel.json` → `GET /api/cron/recordatorios`) |
+| Correo | La cuenta de Gmail de la administración, por SMTP, con una contraseña de aplicación |
 
-Variables cargadas en Vercel (Settings → Environment Variables, entorno *Production*): `DATABASE_URL`, `DATABASE_CA`, `BLOB_READ_WRITE_TOKEN`, `APP_URL`, `APP_NAME`, `APP_SLOGAN`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`. Faltan las de correo (`SMTP_*`, `MAIL_FROM`) y las de Mercado Pago.
+Variables cargadas en Vercel (Settings → Environment Variables, entorno *Production*): `DATABASE_URL`, `DATABASE_CA`, `BLOB_READ_WRITE_TOKEN`, `APP_URL`, `APP_NAME`, `APP_SLOGAN`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`, y las de correo (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). Faltan las de Mercado Pago.
 
 Qué cambia en Vercel respecto de un servidor propio (el código lo detecta solo con la variable `VERCEL`):
 
@@ -241,6 +242,8 @@ set -a && . ./.env.produccion && set +a   # carga DATABASE_URL y DATABASE_CA
 npx drizzle-kit migrate                   # crea o actualiza las tablas
 SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… npx tsx scripts/seed.ts
 ```
+
+**Correo por Gmail:** `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` = la cuenta de Gmail, `SMTP_PASS` = una **contraseña de aplicación** (Cuenta de Google → Seguridad → verificación en dos pasos → Contraseñas de aplicaciones; no es la clave normal) y `MAIL_FROM="MIMO <esa cuenta>"`. Gmail deja mandar unos 500 mails por día y cada mail enviado queda en *Enviados*. Si se cambia la clave de la cuenta de Google, la contraseña de aplicación deja de valer y hay que generar otra. Cuando haya dominio propio conviene pasar a un servicio de envíos (por ejemplo Resend, desde el Marketplace de Vercel).
 
 > **Plan de Vercel:** el plan gratis (Hobby) es solo para uso no comercial. Para cobrarles a los negocios hace falta Vercel Pro.
 
@@ -346,7 +349,7 @@ public/sw.js            service worker (app instalable y avisos push)
 ## Pendiente
 
 - Probar Mercado Pago con credenciales reales.
-- Correo real (SMTP) en producción: sin eso no llegan los mails de confirmación ni de recuperar contraseña.
+- Dominio propio (para la dirección del sitio y para mandar mails desde `@ese-dominio` en vez de Gmail).
 - Pasar Vercel a Pro antes de cobrar, y Aiven al plan que corresponda cuando termine la prueba.
 - Ubicación más precisa (ciudad o mapa; hoy es por provincia).
 - Turnos y servicios.
