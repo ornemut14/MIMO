@@ -136,8 +136,23 @@ export default async function Landing() {
                       </span>
                     )}
                     <p className={`text-[11px] font-semibold uppercase tracking-[0.3em] ${featured ? "text-lux-accent" : "text-lux-muted"}`}>Plan {plan.name}</p>
-                    <p className="mt-5 font-display text-7xl leading-none sm:text-8xl">{fmtMoney(prices[id])}</p>
-                    <p className="mt-2 text-[11px] uppercase tracking-[0.3em] text-lux-muted">por mes · por negocio</p>
+                    {launchPromo ? (
+                      <>
+                        <p className="mt-5 inline-flex self-start rounded-full bg-lux-accent/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.25em] text-lux-accent ring-1 ring-lux-accent/40">
+                          Oferta de lanzamiento
+                        </p>
+                        <p className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-1">
+                          <span className="font-display text-7xl leading-none sm:text-8xl">$ 0</span>
+                          <s className="mb-1.5 font-display text-3xl text-lux-muted decoration-lux-accent decoration-2 sm:text-4xl">{fmtMoney(prices[id])}</s>
+                        </p>
+                        <p className="mt-2 text-[11px] uppercase tracking-[0.3em] text-lux-muted">tu primer mes · por negocio</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="mt-5 font-display text-7xl leading-none sm:text-8xl">{fmtMoney(prices[id])}</p>
+                        <p className="mt-2 text-[11px] uppercase tracking-[0.3em] text-lux-muted">por mes · por negocio</p>
+                      </>
+                    )}
                     <p className="mt-6 text-lux-text/85">{plan.tagline}</p>
                     <ul className="mt-6 flex-1 space-y-3 border-t border-lux-text/10 pt-6">
                       {plan.features.map((f) => (

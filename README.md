@@ -49,7 +49,7 @@ La app se instala en el celular como **PWA**, desde el navegador y sin pasar por
 
 1. El dueño se registra en `/registro` con los datos del negocio, el rubro, la provincia y la ciudad (ver «Ubicación»).
 2. Arranca con **1 mes de prueba gratis** (30 días, configurable desde el admin). No carga tarjeta ni paga nada.
-3. **Promoción de lanzamiento** (se prende y apaga en Admin → Planes y prueba): mientras queden lugares en Destacados, el negocio nuevo entra con el plan **Destacado** gratis durante toda su prueba. Así, los primeros 5 negocios son los exclusivos. La landing y el registro muestran cuántos lugares quedan. Si paga como Destacado antes de que termine la prueba, conserva su lugar; si no, al terminar la prueba el lugar se libera.
+3. **Promoción de lanzamiento** (se prende y apaga en Admin → Planes y prueba): mientras queden lugares en Destacados, el negocio nuevo entra con el plan **Destacado** gratis durante toda su prueba. Así, los primeros 5 negocios son los exclusivos. La landing y el registro muestran cuántos lugares quedan, y en la sección de planes la landing muestra **$ 0 · Oferta de lanzamiento** con el precio normal tachado. Si paga como Destacado antes de que termine la prueba, conserva su lugar; si no, al terminar la prueba el lugar se libera.
 4. En **Tarjetas** arma su programa: cuántos sellos, premios intermedios y final, colores y logo.
 
 ### 2. Sumar sellos (el uso diario)
