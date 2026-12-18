@@ -34,7 +34,7 @@ async function main() {
   }
   console.log(`✓ ${CATEGORIES.length} rubros`);
 
-  for (const [key, value] of [["subscription_price", "9900"], ["trial_days", "14"]] as const) {
+  for (const [key, value] of [["plan_basic_price", "3000"], ["plan_featured_price", "5000"], ["trial_days", "30"], ["launch_promo", "1"]] as const) {
     await db.insert(settings).values({ key, value }).onDuplicateKeyUpdate({ set: { key } });
   }
   console.log("✓ configuración (precio y días de prueba; no pisa valores ya cambiados)");

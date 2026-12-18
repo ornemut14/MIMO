@@ -11,7 +11,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 export const LUX_CARD = { bgColor: "#2a1e18", fgColor: "#f2e8dc", accentColor: "#c9a27e" };
 
 /** Portada: título enorme en serif y la tarjeta flotando en 3D, que sigue al mouse. */
-export function Hero({ trialDays }: { trialDays: number }) {
+export function Hero({ trialText }: { trialText: string }) {
   const reduce = useReducedMotion();
   const [stamps, setStamps] = useState(reduce ? 5 : 0);
 
@@ -108,7 +108,7 @@ export function Hero({ trialDays }: { trialDays: number }) {
               href="/registro/negocio"
               className="group inline-flex items-center gap-3 rounded-full bg-lux-text px-7 py-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-lux-bg transition hover:bg-lux-accent"
             >
-              Probar {trialDays} días gratis
+              Probar {trialText} gratis
               <span className="transition group-hover:translate-x-1">→</span>
             </Link>
             <Link

@@ -7,7 +7,8 @@ import { db } from "@/db";
 import { sessions } from "@/db/schema";
 import { DeviceList } from "@/components/device-list";
 import { formatQrCode } from "@/lib/utils";
-import { getSettings } from "@/lib/settings";
+import { getSettings, trialLabel } from "@/lib/settings";
+import { SupportCard } from "@/components/support";
 import { PROVINCES } from "@/lib/provinces";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { Badge, Card } from "@/components/ui";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Mi perfil" };
 
 export default async function ProfilePage() {
   const user = await requireUser();
-  const [membership, { trialDays }, devices, current] = await Promise.all([
+  const [membership, { trialDays, support }, devices, current] = await Promise.all([
     getMembership(user.id),
     getSettings(),
     db
@@ -107,10 +108,12 @@ export default async function ProfilePage() {
           <Store className="size-5 text-brand-600" />
           <span className="flex-1 text-sm">
             <b className="block">¿Tenés un negocio?</b>
-            Creá tu tarjeta de fidelización con {trialDays} días gratis.
+            Creá tu tarjeta de fidelización con {trialLabel(trialDays)} gratis.
           </span>
         </Link>
       )}
+
+      <SupportCard support={support} />
 
       <form action={logoutAction}>
         <button className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-semibold text-red-600 hover:bg-red-50">

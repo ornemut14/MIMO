@@ -3,9 +3,11 @@ import { getUser } from "@/lib/auth";
 import { APP_NAME } from "@/lib/config";
 import { Brand } from "@/components/brand";
 import { ButtonLink } from "@/components/ui";
+import { SupportLinks } from "@/components/support";
+import { getSettings } from "@/lib/settings";
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const user = await getUser();
+  const [user, { support }] = await Promise.all([getUser(), getSettings()]);
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-stone-200/60 bg-cream/80 pt-safe backdrop-blur-lg">
@@ -38,6 +40,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <div>
             <Brand />
             <p className="mt-2">Tarjetas de fidelización digitales para negocios de belleza y servicios.</p>
+            <SupportLinks support={support} className="mt-3" linkClassName="hover:text-stone-900" />
           </div>
           <nav className="flex flex-wrap gap-x-5 gap-y-2">
             <Link href="/negocios" className="hover:text-stone-900">Negocios</Link>

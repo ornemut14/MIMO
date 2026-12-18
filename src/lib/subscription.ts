@@ -64,10 +64,12 @@ export const addMonth = (d: Date) => addMonths(d, 1);
 
 /**
  * Si el negocio aparece en "Destacados": plan Destacado con el pago al día
- * (un mes pagado vigente). En la prueba gratis, no.
+ * (un mes pagado vigente), o en la prueba gratis si entró con la promoción de lanzamiento.
  */
 export function showsAsFeatured(sub: (NonNullable<Sub> & { plan: "basic" | "featured" }) | null, now = new Date()) {
   if (!sub || sub.plan !== "featured") return false;
+  // En prueba solo tiene Destacado si se lo dio la promoción de lanzamiento o el admin: se ve mientras dure la prueba.
+  if (sub.status === "trialing") return !!sub.trialEndsAt && sub.trialEndsAt > now;
   if (sub.status !== "active" && sub.status !== "canceled") return false;
   return subscriptionAccess(sub, now).active;
 }

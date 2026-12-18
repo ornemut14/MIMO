@@ -9,7 +9,9 @@ import { businessUrl } from "@/lib/config";
 import { qrPng, qrSvg } from "@/lib/qr";
 import { logoUrl } from "@/lib/views";
 import { QrDownloadLinks } from "@/components/qr-download";
-import { PROVINCES } from "@/lib/provinces";
+import { LocationFields } from "@/components/location-fields";
+import { SupportCard } from "@/components/support";
+import { getSettings } from "@/lib/settings";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
 import { CopyButton, ShareButton } from "@/components/copy-button";
 import { Badge, Card, PageHeader } from "@/components/ui";
@@ -21,7 +23,12 @@ export default async function SettingsPage() {
   const { business, role, access } = await requireBusiness();
   const isOwner = role === "owner";
   const url = businessUrl(business.slug);
-  const [cats, svg, png] = await Promise.all([db.select().from(categories).orderBy(asc(categories.sort)), qrSvg(url), qrPng(url)]);
+  const [cats, svg, png, { support }] = await Promise.all([
+    db.select().from(categories).orderBy(asc(categories.sort)),
+    qrSvg(url),
+    qrPng(url),
+    getSettings(),
+  ]);
   const logo = logoUrl(business.logoPath);
 
   return (
@@ -91,18 +98,6 @@ export default async function SettingsPage() {
                   ))}
                 </select>
               </Field>
-              <Field label="Provincia" name="province">
-                <select id="province" name="province" defaultValue={business.province ?? ""} className="input" required>
-                  <option value="" disabled>
-                    Elegí tu provincia
-                  </option>
-                  {PROVINCES.map((p) => (
-                    <option key={p.slug} value={p.slug}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
               <Field label="Dirección" name="address">
                 <input id="address" name="address" defaultValue={business.address ?? ""} className="input" placeholder="Opcional" />
               </Field>
@@ -112,6 +107,12 @@ export default async function SettingsPage() {
               <Field label="Instagram" name="instagram">
                 <input id="instagram" name="instagram" defaultValue={business.instagram ?? ""} className="input" placeholder="@tunegocio" />
               </Field>
+            </div>
+            <div id="ubicacion" className="scroll-mt-24">
+              <p className="mb-3 text-sm text-stone-500">
+                <b className="text-stone-800">Ubicación del local.</b> Con tu ciudad, las clientas que tocan «Cerca mío» te ven ordenado por distancia.
+              </p>
+              <LocationFields province={business.province} city={business.city} lat={business.lat} lng={business.lng} disabled={!isOwner} />
             </div>
             <Field label="Descripción" name="description">
               <textarea id="description" name="description" rows={3} defaultValue={business.description ?? ""} className="input" placeholder="Contale a tus clientes qué hacés" />
@@ -133,6 +134,8 @@ export default async function SettingsPage() {
         </span>
         <ChevronRight className="size-5 text-stone-400" />
       </Link>
+
+      <SupportCard support={support}>Dudas con tu tarjeta, el escáner o tu plan: escribinos y te ayudamos.</SupportCard>
 
       <p className="text-center text-sm text-stone-500">
         ¿Querés dar de baja el negocio?{" "}

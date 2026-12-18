@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { BarChart3, Gift, QrCode, Smartphone, Sparkles, Users } from "lucide-react";
 import { APP_NAME, clientAppUrl } from "@/lib/config";
-import { getSettings } from "@/lib/settings";
+import { getSettings, trialLabel } from "@/lib/settings";
+import { getFeaturedSnapshot } from "@/lib/featured";
+import { SupportLinks } from "@/components/support";
 import { listCategories } from "@/lib/directory";
 import { fmtMoney } from "@/lib/utils";
 import { PLANS, PLAN_IDS } from "@/lib/plans";
@@ -16,17 +18,33 @@ import { Reveal, WordsReveal } from "@/components/landing/reveal";
 const FALLBACK_CATS = ["Peluquería", "Uñas", "Estética", "Barbería", "Pestañas", "Cejas", "Spa", "Maquillaje"];
 
 export default async function Landing() {
-  const [{ prices, trialDays }, cats, clientQrSvg, clientQrPng] = await Promise.all([
+  const [{ prices, trialDays, launchPromo, support }, spots, cats, clientQrSvg, clientQrPng] = await Promise.all([
     getSettings(),
+    getFeaturedSnapshot(),
     listCategories(),
     qrSvg(clientAppUrl),
     qrPng(clientAppUrl, { dark: "#120d0a" }),
   ]);
   const rubros = cats.length ? cats.map((c) => c.name) : FALLBACK_CATS;
+  const trialText = trialLabel(trialDays);
+  const promo = launchPromo && spots.spotsLeft > 0;
 
   return (
     <>
-      <Hero trialDays={trialDays} />
+      <Hero trialText={trialText} />
+
+      {promo && (
+        <Link
+          href="/registro/negocio"
+          className="group block border-y border-lux-accent/30 bg-lux-accent/10 px-5 py-4 text-center text-sm text-lux-text transition hover:bg-lux-accent/20"
+        >
+          <span className="mr-2 text-lux-accent">✦</span>
+          <b className="uppercase tracking-[0.18em]">Lanzamiento</b> · {trialText} gratis y los primeros {spots.limit} negocios entran como{" "}
+          <b className="text-lux-accent">Destacados</b> ·{" "}
+          {spots.spotsLeft === 1 ? "¡queda 1 lugar!" : `quedan ${spots.spotsLeft} lugares`}
+          <span className="ml-2 inline-block transition group-hover:translate-x-1">→</span>
+        </Link>
+      )}
 
       {/* Rubros en movimiento */}
       <section aria-label="Rubros" className="overflow-hidden border-y border-lux-text/10 bg-lux-bg py-7">
@@ -40,7 +58,7 @@ export default async function Landing() {
         </div>
       </section>
 
-      <LandingRoles trialDays={trialDays} appUrl={clientAppUrl} qrSvg={clientQrSvg} qrPng={clientQrPng} />
+      <LandingRoles trialText={trialText} appUrl={clientAppUrl} qrSvg={clientQrSvg} qrPng={clientQrPng} />
 
       <ScrollStory />
 
@@ -92,7 +110,7 @@ export default async function Landing() {
         <div className="mx-auto max-w-5xl px-5 sm:px-8">
           <div className="text-center">
             <Reveal>
-              <p className="eyebrow">Planes · {trialDays} días gratis para empezar</p>
+              <p className="eyebrow">Planes · {trialText} gratis para empezar</p>
             </Reveal>
             <h2 className="mt-6 font-display text-5xl uppercase leading-[0.95] sm:text-7xl">
               <WordsReveal text="Elegí cómo" /> <WordsReveal text="brillar." className="italic normal-case text-lux-accent" delay={0.15} />
@@ -167,7 +185,7 @@ export default async function Landing() {
                 ["¿Qué pasa cuando completan la tarjeta?", "Se habilita el premio, lo marcás como entregado cuando lo usa y automáticamente empieza una tarjeta nueva."],
                 [
                   "¿Cómo se paga?",
-                  `Pagás mes a mes con Mercado Pago: ${fmtMoney(prices.basic)} el plan Común o ${fmtMoney(prices.featured)} el Destacado. Empezás con ${trialDays} días de prueba gratis. No hay débito automático: antes de cada vencimiento te avisamos, elegís el plan y tocás «Pagar».`,
+                  `Pagás mes a mes con Mercado Pago: ${fmtMoney(prices.basic)} el plan Común o ${fmtMoney(prices.featured)} el Destacado. Empezás con ${trialText} de prueba gratis. No hay débito automático: antes de cada vencimiento te avisamos, elegís el plan y tocás «Pagar».`,
                 ],
                 [
                   "¿Qué gano con el plan Destacado?",
@@ -230,6 +248,10 @@ export default async function Landing() {
               <Link href="/privacidad" className="hover:text-lux-text">Privacidad</Link>
             </nav>
             <span>© {new Date().getFullYear()}</span>
+          </div>
+          <div className="mt-6 flex flex-col items-center gap-2 text-sm text-lux-muted">
+            {(support.whatsappUrl || support.emailUrl) && <span className="text-[11px] uppercase tracking-[0.25em]">Soporte</span>}
+            <SupportLinks support={support} className="justify-center" linkClassName="hover:text-lux-text" />
           </div>
         </div>
         {/* Wordmark gigante de cierre, como en las webs de lujo */}

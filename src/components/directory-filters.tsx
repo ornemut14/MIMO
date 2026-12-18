@@ -10,6 +10,7 @@ export function DirectoryFilters({
   categories,
   province,
   provinces,
+  cerca,
 }: {
   action: string;
   q?: string;
@@ -17,12 +18,15 @@ export function DirectoryFilters({
   categories: { slug: string; name: string }[];
   province?: string;
   provinces?: readonly { slug: string; name: string }[];
+  /** Coordenadas de «Cerca mío» (se conservan al buscar o cambiar de rubro). */
+  cerca?: string;
 }) {
   const href = (slug?: string, withoutQuery = false) => {
     const p = new URLSearchParams();
     if (q && !withoutQuery) p.set("q", q);
     if (slug) p.set("rubro", slug);
     if (province) p.set("provincia", province);
+    if (cerca) p.set("cerca", cerca);
     const s = p.toString();
     return s ? `${action}?${s}` : action;
   };
@@ -35,6 +39,7 @@ export function DirectoryFilters({
         <Search className="pointer-events-none absolute left-4 size-5 text-stone-400" />
         {category && <input type="hidden" name="rubro" value={category} />}
         {province && <input type="hidden" name="provincia" value={province} />}
+        {cerca && <input type="hidden" name="cerca" value={cerca} />}
         <input
           type="search"
           name="q"
@@ -57,7 +62,7 @@ export function DirectoryFilters({
         </button>
       </form>
 
-      {provinces && provinces.length > 0 && (
+      {provinces && provinces.length > 0 && !cerca && (
         <form action={action} className="flex flex-wrap items-center gap-2">
           {q && <input type="hidden" name="q" value={q} />}
           {category && <input type="hidden" name="rubro" value={category} />}

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Crown, Gift, MapPin, Store } from "lucide-react";
 import { logoUrl } from "@/lib/views";
-import { provinceName } from "@/lib/provinces";
-import { BusinessTile, type BusinessTileData } from "./business-tile";
+import { BusinessTile, DistanceBadge, placeLabel, type BusinessTileData } from "./business-tile";
 import { Empty } from "./ui";
 
 type Item = BusinessTileData & { id: number };
@@ -13,11 +12,14 @@ export function BusinessDirectory({
   others,
   filtering,
   emptyMessage,
+  near = false,
 }: {
   featured: Item[];
   others: Item[];
   filtering: boolean;
   emptyMessage?: string;
+  /** Con «Cerca mío» la lista va por distancia, no rota. */
+  near?: boolean;
 }) {
   if (!featured.length && !others.length)
     return (
@@ -36,7 +38,9 @@ export function BusinessDirectory({
                 <Crown className="size-3.5" /> Exclusivos
               </p>
               <h2 className="font-display text-3xl">Destacados del mes</h2>
-              <p className="mt-1 text-sm text-stone-500">Hasta 5 negocios exclusivos por mes · el orden rota durante el día.</p>
+              <p className="mt-1 text-sm text-stone-500">
+                {near ? "Hasta 5 negocios exclusivos por mes · del más cercano al más lejano." : "Hasta 5 negocios exclusivos por mes · el orden rota durante el día."}
+              </p>
             </div>
           </div>
           {/* En el celular se deslizan de costado; en la compu, grilla. */}
@@ -50,7 +54,7 @@ export function BusinessDirectory({
 
       {others.length > 0 && (
         <section>
-          {featured.length > 0 && <h2 className="mb-4 font-display text-3xl">Todos los negocios</h2>}
+          {featured.length > 0 && <h2 className="mb-4 font-display text-3xl">{near ? "Cerca tuyo" : "Todos los negocios"}</h2>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {others.map((b) => (
               <BusinessTile key={b.id} b={b} />
@@ -79,15 +83,18 @@ function FeaturedTile({ b }: { b: Item }) {
             {b.name.slice(0, 1).toUpperCase()}
           </span>
         )}
-        <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-900">
-          <Crown className="size-3" /> Destacado
+        <span className="flex flex-col items-end gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-900">
+            <Crown className="size-3" /> Destacado
+          </span>
+          <DistanceBadge km={b.distanceKm} className="bg-cream/15 text-cream" />
         </span>
       </div>
       <div className="mt-8">
         <p className="font-display text-3xl leading-tight group-hover:text-gold">{b.name}</p>
         <p className="mt-1 truncate text-sm text-cream/70">
           {b.category}
-          {b.province && <> · {provinceName(b.province)}</>}
+          {placeLabel(b) && <> · {placeLabel(b)}</>}
           {b.address && (
             <>
               {" · "}

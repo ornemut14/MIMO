@@ -24,6 +24,7 @@ import { validateMilestones } from "@/lib/stamps";
 import { deleteUpload, saveImage, UploadError } from "@/lib/uploads";
 import { normalizeQrCode } from "@/lib/utils";
 import { isProvinceSlug } from "@/lib/provinces";
+import { resolveLocation } from "@/lib/georef";
 import { pushEnabled, sendPush } from "@/lib/push";
 import { CUSTOM_KEY, fillTemplate, findTemplate } from "@/lib/reminders";
 import { logError } from "@/lib/monitor";
@@ -249,6 +250,9 @@ export async function updateBusinessAction(_: FormState, data: FormData): Promis
       name: z.string().trim().min(2, "Escribí el nombre.").max(120),
       categoryId: z.coerce.number().int().positive("Elegí un rubro."),
       province: z.string().refine(isProvinceSlug, "Elegí tu provincia."),
+      city: z.string().trim().max(120).optional(),
+      lat: z.string().max(30).optional(),
+      lng: z.string().max(30).optional(),
       description: z.string().trim().max(1000).optional(),
       address: z.string().trim().max(200).optional(),
       phone: z.string().trim().max(40).optional(),
@@ -269,12 +273,14 @@ export async function updateBusinessAction(_: FormState, data: FormData): Promis
   if (data.get("removeLogo") === "1") logoPath = null;
 
   const d = parsed.data;
+  const location = await resolveLocation(d);
   await db
     .update(businesses)
     .set({
       name: d.name,
       categoryId: d.categoryId,
       province: d.province,
+      ...location,
       description: d.description || null,
       address: d.address || null,
       phone: d.phone || null,

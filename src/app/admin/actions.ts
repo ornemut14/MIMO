@@ -19,6 +19,13 @@ export async function saveSettingsAction(_: FormState, data: FormData): Promise<
       basicPrice: z.coerce.number().min(0, "El precio no puede ser negativo.").max(10_000_000),
       featuredPrice: z.coerce.number().min(0, "El precio no puede ser negativo.").max(10_000_000),
       trialDays: z.coerce.number().int().min(0).max(365),
+      launchPromo: z.string().optional(),
+      supportWhatsapp: z
+        .string()
+        .trim()
+        .max(30)
+        .refine((v) => !v || v.replace(/\D/g, "").length >= 8, "Escribí el número con característica, por ejemplo 264 436-2739."),
+      supportEmail: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email("Ingresá un email válido."))]),
     })
     .safeParse(formToObject(data));
   if (!parsed.success) return zodErrors(parsed.error);
@@ -27,6 +34,9 @@ export async function saveSettingsAction(_: FormState, data: FormData): Promise<
   await saveSetting("plan_basic_price", String(parsed.data.basicPrice));
   await saveSetting("plan_featured_price", String(parsed.data.featuredPrice));
   await saveSetting("trial_days", String(parsed.data.trialDays));
+  await saveSetting("launch_promo", parsed.data.launchPromo === "on" ? "1" : "0");
+  await saveSetting("support_whatsapp", parsed.data.supportWhatsapp);
+  await saveSetting("support_email", parsed.data.supportEmail);
   // No hay débito automático: el precio se toma en el momento en que cada negocio paga.
   refresh();
   return { ok: true, message: "Guardado. Los precios nuevos ya se ven en la landing y en los paneles, y se cobran desde la próxima renovación de cada negocio." };

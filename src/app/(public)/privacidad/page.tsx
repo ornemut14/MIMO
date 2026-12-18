@@ -10,7 +10,14 @@ export default function Privacy() {
       <h2>Qué datos guardamos</h2>
       <ul>
         <li>De los clientes: nombre, email, celular (opcional) y el historial de sellos y premios en cada negocio.</li>
-        <li>De los negocios: nombre, rubro, datos de contacto, logo y los datos de la suscripción.</li>
+        <li>
+          De los negocios: nombre, rubro, datos de contacto, logo, la ciudad del local (y su ubicación exacta si el dueño la comparte) y los datos de la
+          suscripción.
+        </li>
+        <li>
+          Tu ubicación, si tocás «Cerca mío»: se usa solo para ordenar los negocios por distancia en ese momento y no se guarda. Podés quitar el permiso
+          cuando quieras desde el navegador.
+        </li>
       </ul>
       <h2>Estadísticas y avisos</h2>
       <ul>

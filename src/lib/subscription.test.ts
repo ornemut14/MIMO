@@ -28,8 +28,10 @@ describe("destacados", () => {
   it("no aparece con plan Común", () => {
     expect(showsAsFeatured({ ...base, status: "active", plan: "basic" }, now)).toBe(false);
   });
-  it("en la prueba sin tarjeta no aparece", () => {
-    expect(showsAsFeatured({ status: "trialing", trialEndsAt: days(5), currentPeriodEnd: null, plan: "featured" }, now)).toBe(false);
+  it("en la prueba con Destacado (promoción de lanzamiento) aparece hasta que termina la prueba", () => {
+    expect(showsAsFeatured({ status: "trialing", trialEndsAt: days(5), currentPeriodEnd: null, plan: "featured" }, now)).toBe(true);
+    expect(showsAsFeatured({ status: "trialing", trialEndsAt: days(-1), currentPeriodEnd: null, plan: "featured" }, now)).toBe(false);
+    expect(showsAsFeatured({ status: "trialing", trialEndsAt: days(5), currentPeriodEnd: null, plan: "basic" }, now)).toBe(false);
   });
   it("si canceló, aparece hasta el fin del mes pagado", () => {
     expect(showsAsFeatured({ ...base, status: "canceled", plan: "featured" }, now)).toBe(true);

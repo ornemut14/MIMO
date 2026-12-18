@@ -35,9 +35,9 @@ Hay **tres roles**: clienta, negocio y admin. No hay rol de empleado: el equipo 
 
 | Rol | Cómo entra | Qué puede hacer |
 | --- | --- | --- |
-| **Clienta** | `/ingresar` → «Soy clienta», con su mail (o se registra en el momento) | Ver su QR fijo y su billetera con las tarjetas de todos los negocios; ver sellos y premios en tiempo real; explorar negocios por rubro y provincia; recibir avisos push; borrar su cuenta |
+| **Clienta** | `/ingresar` → «Soy clienta», con su mail (o se registra en el momento) | Ver su QR fijo y su billetera con las tarjetas de todos los negocios; ver sellos y premios en tiempo real; explorar negocios por rubro y provincia, o «Cerca mío» ordenados por distancia; recibir avisos push; borrar su cuenta |
 | **Negocio** | `/registro` (alta con prueba gratis) y después `/ingresar` | Diseñar sus tarjetas (sellos, premios, colores, logo); escanear el QR de la clienta y cargarle sellos o entregarle premios; ver clientes y actividad; configurar recordatorios push; elegir y pagar su plan cada mes; ver los dispositivos conectados |
-| **Admin** | `/ingresar` con el usuario que crea `npm run db:seed` | Ver todos los negocios; registrar pagos a mano; extender pruebas; cambiar de plan o suspender negocios; fijar precios y días de prueba; ver **Estadísticas** (visitas, provincias, altas, sellos) y **Monitoreo** (errores y estado de los servicios) |
+| **Admin** | `/ingresar` con el usuario que crea `npm run db:seed` | Ver todos los negocios; registrar pagos a mano; extender pruebas; cambiar de plan o suspender negocios; fijar precios, días de prueba, la promoción de lanzamiento y el contacto de soporte; recibir un mail cuando algo falla; ver **Estadísticas** (visitas, provincias, altas, sellos) y **Monitoreo** (errores y estado de los servicios) |
 
 La app se instala en el celular como **PWA**, desde el navegador y sin pasar por las tiendas.
 
@@ -47,9 +47,10 @@ La app se instala en el celular como **PWA**, desde el navegador y sin pasar por
 
 ### 1. Alta del negocio
 
-1. El dueño se registra en `/registro` con los datos del negocio, el rubro y la provincia.
-2. Arranca con **14 días de prueba gratis** (configurable desde el admin). No carga tarjeta ni paga nada.
-3. En **Tarjetas** arma su programa: cuántos sellos, premios intermedios y final, colores y logo.
+1. El dueño se registra en `/registro` con los datos del negocio, el rubro, la provincia y la ciudad (ver «Ubicación»).
+2. Arranca con **1 mes de prueba gratis** (30 días, configurable desde el admin). No carga tarjeta ni paga nada.
+3. **Promoción de lanzamiento** (se prende y apaga en Admin → Planes y prueba): mientras queden lugares en Destacados, el negocio nuevo entra con el plan **Destacado** gratis durante toda su prueba. Así, los primeros 5 negocios son los exclusivos. La landing y el registro muestran cuántos lugares quedan. Si paga como Destacado antes de que termine la prueba, conserva su lugar; si no, al terminar la prueba el lugar se libera.
+4. En **Tarjetas** arma su programa: cuántos sellos, premios intermedios y final, colores y logo.
 
 ### 2. Sumar sellos (el uso diario)
 
@@ -86,13 +87,25 @@ Reglas:
 
 ### 5. Destacados del mes
 
-- Los negocios con plan **Destacado** al día aparecen arriba de todo en Explorar y en el directorio, en «Destacados del mes». El orden rota cada 6 horas.
+- Los negocios con plan **Destacado** al día (o en la prueba, si entraron con la promoción de lanzamiento) aparecen arriba de todo en Explorar y en el directorio, en «Destacados del mes». El orden rota cada 6 horas.
 - Hay un **cupo de 5 negocios**:
   - Cuando un negocio elige Destacado y toca Pagar, primero se le guarda el lugar por 72 horas, mientras paga.
   - Si renovó por adelantado, el lugar queda reservado desde que paga.
 - Si los 5 lugares están ocupados o reservados, no se le cobra y queda en la **lista de prioridad**. Cuando se libera un lugar, se le avisa por mail al primero de la lista y se le guarda 72 horas para que pague.
 
-### 6. Cuentas y sesiones
+### 6. Ubicación y «Cerca mío»
+
+- **El negocio** carga su provincia y su ciudad en el registro y en **Ajustes → Ubicación del local**. La ciudad se elige de la lista oficial de localidades de **Georef** (el servicio de datos geográficos del Estado: `apis.datos.gob.ar/georef`, gratis y sin clave). Si la escribe a mano, el servidor busca sus coordenadas. Con **«Estoy en el local: usar mi ubicación»** guarda la ubicación exacta del local desde el celular.
+- **La clienta** toca **«Cerca mío»** en Explorar (o en `/negocios`). El navegador le pide permiso y los negocios se ordenan del más cercano al más lejano, con la distancia («a 2,3 km»). Su ubicación **no se guarda**: viaja redondeada (~100 m) en la dirección de la página. Si ya dio permiso, la próxima vez se aplica sola; con la cruz se quita.
+- Los negocios sin ciudad cargada aparecen al final. El inicio del panel le recuerda al negocio que la complete.
+- Código: `src/lib/geo.ts` (distancias), `src/lib/georef.ts` (localidades, con caché de una semana), `src/app/api/localidades`, `src/components/location-fields.tsx` y `src/components/near-me.tsx`. La cabecera `Permissions-Policy` de `next.config.ts` permite la ubicación solo al propio sitio.
+
+### 7. Soporte y avisos de fallas
+
+- **Soporte:** el WhatsApp y el mail se cargan en **Admin → Planes y prueba** (se guardan en la base, no en el código). Se muestran en el pie de la landing y de las páginas públicas, en Ajustes y Plan y cobro del negocio, y en el perfil de la clienta.
+- **Mail cuando algo falla:** cada error del servidor queda en **Monitoreo** y, además, se manda un mail a los superadmins (`src/lib/monitor.ts`). Para no llenar la casilla: como mucho un mail por el mismo error cada hora y 10 por hora en total. No se avisa cuando falla el propio correo ni por cosas que no son fallas del sistema (una pestaña vieja abierta después de una actualización, una conexión cortada por la clienta).
+
+### 8. Cuentas y sesiones
 
 - La sesión dura hasta que la persona cierra sesión y puede estar abierta en varios dispositivos. Los negocios ven en **Mi perfil → Dispositivos conectados** todos los celulares con la cuenta abierta y pueden cerrar los demás (las clientas no ven esta sección).
 - Cualquier usuario puede **borrar su cuenta** desde Mi perfil. Si es dueño de un negocio, se borra también el negocio con sus tarjetas y clientes.
@@ -202,7 +215,7 @@ Tablas principales:
 - **Planes y pagos:** `subscriptions` (plan, vencimiento y plan ya renovado), `payments`, `featured_waitlist`.
 - **Avisos:** `business_reminders`, `push_subscriptions`, `notification_log` (evita avisos repetidos).
 - **Estadísticas y monitoreo:** `page_views`, `error_logs`.
-- **Configuración:** `settings` (precios y días de prueba).
+- **Configuración:** `settings` (precios, días de prueba, promoción de lanzamiento y contacto de soporte).
 
 ---
 
@@ -351,6 +364,7 @@ public/sw.js            service worker (app instalable y avisos push)
 - Probar Mercado Pago con credenciales reales.
 - Dominio propio (para la dirección del sitio y para mandar mails desde `@ese-dominio` en vez de Gmail).
 - Pasar Vercel a Pro antes de cobrar, y Aiven al plan que corresponda cuando termine la prueba.
-- Ubicación más precisa (ciudad o mapa; hoy es por provincia).
+- Mapa con los negocios (hoy hay ciudad, «Cerca mío» y distancia).
+- Configurar Mercado Pago antes de que terminen las primeras pruebas gratis (si no, los negocios no pueden pagar al vencer; mientras tanto, el admin puede extender pruebas o registrar pagos a mano).
 - Turnos y servicios.
 - Textos legales revisados por un profesional (los de `/terminos` y `/privacidad` son una base).

@@ -1,17 +1,17 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { and, count, desc, eq, gte, sql, sum } from "drizzle-orm";
-import { ArrowRight, Check, CreditCard, Gift, Image as ImageIcon, ScanLine, Share2 } from "lucide-react";
+import { ArrowRight, Check, CreditCard, Crown, Gift, Image as ImageIcon, MapPin, ScanLine, Share2 } from "lucide-react";
 import { db } from "@/db";
 import { businessCustomers, cardEvents, cardRewards, programs, users } from "@/db/schema";
 import { requireBusiness } from "@/lib/auth";
-import { cn, daysAgo, fmtDateTime, startOfTodayAR } from "@/lib/utils";
+import { cn, daysAgo, fmtDate, fmtDateTime, startOfTodayAR } from "@/lib/utils";
 import { ButtonLink, Card, Stat } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Inicio" };
 
 export default async function BusinessHome({ searchParams }: PageProps<"/negocio">) {
-  const { business, user } = await requireBusiness();
+  const { business, user, subscription } = await requireBusiness();
   const { bienvenida } = await searchParams;
   const startOfDay = startOfTodayAR();
   const monthAgo = daysAgo(30);
@@ -34,14 +34,31 @@ export default async function BusinessHome({ searchParams }: PageProps<"/negocio
   const steps = [
     { done: programCount.n > 0, label: "Creá tu tarjeta de sellos", href: "/negocio/programas/nueva", icon: CreditCard },
     { done: !!business.logoPath, label: "Subí tu logo", href: "/negocio/ajustes", icon: ImageIcon },
+    { done: !!business.city, label: "Indicá la ciudad de tu local (así te encuentran las clientas cerca)", href: "/negocio/ajustes#ubicacion", icon: MapPin },
     { done: customers.n > 0, label: "Compartí tu link o escaneá a tu primer cliente", href: "/negocio/ajustes#compartir", icon: Share2 },
   ];
   const onboarding = steps.some((s) => !s.done);
+  // Promoción de lanzamiento: entró entre los primeros y tiene Destacado gratis durante la prueba.
+  const founder = subscription?.status === "trialing" && subscription.plan === "featured" && !!subscription.trialEndsAt && subscription.trialEndsAt > new Date();
 
   return (
     <div>
       <p className="text-stone-500">{bienvenida ? "¡Bienvenida/o!" : "Hola"}, {user.name.split(" ")[0]}</p>
       <h1 className="font-display text-4xl">{business.name}</h1>
+
+      {founder && (
+        <Link
+          href="/negocio/suscripcion"
+          className="mt-6 flex items-start gap-3 rounded-2xl bg-gold/15 p-4 text-brand-900 ring-1 ring-gold/40 transition hover:bg-gold/20"
+        >
+          <Crown className="mt-0.5 size-5 shrink-0 text-gold" />
+          <span className="text-sm">
+            <b className="block text-base">{bienvenida === "destacado" ? "¡Entraste entre los primeros 5 negocios!" : "Sos uno de los negocios fundadores"}</b>
+            Por el lanzamiento tenés el plan <b>Destacado</b> gratis hasta el {fmtDate(subscription.trialEndsAt)}: tu negocio aparece arriba de todo, en
+            «Destacados del mes».
+          </span>
+        </Link>
+      )}
 
       <Link
         href="/negocio/escanear"

@@ -5,12 +5,12 @@ import { Reveal } from "./reveal";
 
 /** Elegí cómo entrar: cliente (cuenta o registro), negocio (prueba gratis) o admin. */
 export function LandingRoles({
-  trialDays,
+  trialText,
   appUrl,
   qrSvg,
   qrPng,
 }: {
-  trialDays: number;
+  trialText: string;
   appUrl: string;
   qrSvg: string;
   qrPng: string;
@@ -59,7 +59,7 @@ export function LandingRoles({
               <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.3em] text-lux-accent">Para negocios</p>
               <h3 className="mt-2 font-display text-4xl">Soy negocio</h3>
               <p className="mt-3 flex-1 leading-relaxed text-lux-muted">
-                Probá <b className="text-lux-text">{trialDays} días gratis</b>, sin tarjeta de crédito, y armá la tarjeta de sellos de tu
+                Probá <b className="text-lux-text">{trialText} gratis</b>, sin tarjeta de crédito, y armá la tarjeta de sellos de tu
                 negocio en un minuto.
               </p>
               <div className="mt-7">

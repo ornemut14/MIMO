@@ -7,6 +7,7 @@ import {
   datetime,
   mysqlEnum,
   decimal,
+  double,
   uniqueIndex,
   index,
   primaryKey,
@@ -92,6 +93,14 @@ export const businesses = mysqlTable("businesses", {
   address: varchar("address", { length: 200 }),
   /** Provincia del negocio (slug de lib/provinces). */
   province: varchar("province", { length: 60 }),
+  /** Ciudad o localidad (nombre oficial de Georef, el servicio de datos del Estado). */
+  city: varchar("city", { length: 120 }),
+  /**
+   * Ubicación para ordenar por distancia en «Cerca mío». Es la del local si el dueño
+   * tocó «usar mi ubicación»; si no, el centro de su ciudad.
+   */
+  lat: double("lat"),
+  lng: double("lng"),
   phone: varchar("phone", { length: 40 }),
   instagram: varchar("instagram", { length: 80 }),
   /** Si aparece en "Explorar negocios" de la billetera. */

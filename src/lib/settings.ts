@@ -8,7 +8,12 @@ import type { PlanId } from "./plans";
 export const SETTING_DEFAULTS = {
   plan_basic_price: "3000",
   plan_featured_price: "5000",
-  trial_days: "14",
+  trial_days: "30",
+  /** Promoción de lanzamiento: los primeros negocios entran como Destacados durante la prueba ("1" prendida). */
+  launch_promo: "1",
+  /** Contacto de soporte que ven negocios y clientas (se carga desde Admin → Planes y prueba). */
+  support_whatsapp: "",
+  support_email: "",
   /** Última vez que corrieron los recordatorios automáticos (lo muestra Monitoreo). */
   reminders_last_run: "",
 } as const;
@@ -23,6 +28,8 @@ export async function getSettings() {
     /** Precio mensual vigente de cada plan. */
     prices: { basic: Number(out.plan_basic_price), featured: Number(out.plan_featured_price) } as Record<PlanId, number>,
     trialDays: Number(out.trial_days),
+    launchPromo: out.launch_promo === "1",
+    support: supportContact(out.support_whatsapp, out.support_email),
   };
 }
 
@@ -34,3 +41,25 @@ export async function getSetting(key: SettingKey) {
   const [row] = await db.select().from(settings).where(eq(settings.key, key));
   return row?.value ?? SETTING_DEFAULTS[key];
 }
+
+/** «30 días» → «1 mes»; el resto, en días. */
+export function trialLabel(days: number) {
+  if (days === 30 || days === 31) return "1 mes";
+  if (days === 60) return "2 meses";
+  return `${days} días`;
+}
+
+/** WhatsApp y mail de soporte, con los links listos. Vacíos si no se cargaron. */
+export function supportContact(whatsapp: string, email: string) {
+  const digits = whatsapp.replace(/\D/g, "");
+  // Celular argentino: 54 + 9 + característica sin 0 + número sin 15.
+  const wa = !digits ? "" : digits.startsWith("54") ? digits : `549${digits.replace(/^0/, "")}`;
+  return {
+    whatsapp: whatsapp.trim(),
+    whatsappUrl: wa ? `https://wa.me/${wa}` : null,
+    email: email.trim(),
+    emailUrl: email.trim() ? `mailto:${email.trim()}` : null,
+  };
+}
+
+export type SupportContact = ReturnType<typeof supportContact>;

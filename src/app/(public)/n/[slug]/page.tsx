@@ -8,6 +8,7 @@ import { getUser } from "@/lib/auth";
 import { subscriptionAccess } from "@/lib/subscription";
 import { logoUrl } from "@/lib/views";
 import { provinceName } from "@/lib/provinces";
+import { placeLabel } from "@/components/business-tile";
 import { StampCard } from "@/components/stamp-card";
 import { ButtonLink, Notice } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
@@ -66,13 +67,14 @@ export default async function BusinessPublicPage({ params, searchParams }: PageP
         {category && (
           <p className="mt-1 text-stone-500">
             {category}
-            {b.province && <> · {provinceName(b.province)}</>}
+            {placeLabel(b) && <> · {placeLabel(b)}</>}
           </p>
         )}
         {b.description && <p className="mt-4 max-w-xl text-stone-600">{b.description}</p>}
         <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-stone-600">
           {b.address && (
-            <a href={`https://maps.google.com/?q=${encodeURIComponent(b.address)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-stone-900">
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([b.address, b.city, provinceName(b.province)].filter(Boolean).join(", "))}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-stone-900">
               <MapPin className="size-4" /> {b.address}
             </a>
           )}

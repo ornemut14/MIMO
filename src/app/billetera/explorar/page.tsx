@@ -6,6 +6,8 @@ import { provinceName } from "@/lib/provinces";
 import { BusinessDirectory } from "@/components/business-directory";
 import { DirectoryFilters } from "@/components/directory-filters";
 import { ClientProvincePicker } from "@/components/province-picker";
+import { NearMeButton } from "@/components/near-me";
+import { parseNear } from "@/lib/geo";
 
 export const metadata: Metadata = { title: "Explorar negocios" };
 
@@ -15,7 +17,9 @@ export default async function ExplorePage({ searchParams }: PageProps<"/billeter
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : undefined;
   const category = typeof sp.rubro === "string" ? sp.rubro : undefined;
   const province = user.province ?? undefined;
-  const [list, cats] = await Promise.all([listPublicBusinesses({ q, category, province }), listCategories()]);
+  const near = parseNear(sp.cerca);
+  const cerca = near ? `${near.lat},${near.lng}` : undefined;
+  const [list, cats] = await Promise.all([listPublicBusinesses({ q, category, province, near }), listCategories()]);
   const provinceLabel = provinceName(province);
 
   return (
@@ -27,7 +31,11 @@ export default async function ExplorePage({ searchParams }: PageProps<"/billeter
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-1.5 text-sm text-stone-600">
             <MapPin className="size-4 text-brand-600" />
-            {provinceLabel ? (
+            {near ? (
+              <>
+                Mostrando los negocios <b className="text-stone-900">más cerca tuyo</b>
+              </>
+            ) : provinceLabel ? (
               <>
                 Mostrando negocios de <b className="text-stone-900">{provinceLabel}</b>
               </>
@@ -35,18 +43,22 @@ export default async function ExplorePage({ searchParams }: PageProps<"/billeter
               "Elegí tu provincia para ver los negocios de tu zona."
             )}
           </p>
-          <ClientProvincePicker value={user.province} />
+          <div className="flex flex-wrap items-center gap-3">
+            <NearMeButton action="/billetera/explorar" active={!!near} keep={{ q, rubro: category }} />
+            {!near && <ClientProvincePicker value={user.province} />}
+          </div>
         </div>
       </div>
 
-      <DirectoryFilters action="/billetera/explorar" q={q} category={category} categories={cats} />
+      <DirectoryFilters action="/billetera/explorar" q={q} category={category} categories={cats} cerca={cerca} />
       <div className="mt-8">
         <BusinessDirectory
           featured={list.featured}
           others={list.others}
           filtering={!!(q || category || province)}
+          near={!!near}
           emptyMessage={
-            province && !q && !category
+            province && !near && !q && !category
               ? `Todavía no hay negocios adheridos en ${provinceName(province)}.`
               : undefined
           }

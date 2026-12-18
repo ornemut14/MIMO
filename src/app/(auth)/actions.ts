@@ -1,10 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { businessMembers, businesses, categories, subscriptions, users } from "@/db/schema";
+import { businessMembers, businesses, categories, settings, subscriptions, users } from "@/db/schema";
 import {
   consumeAuthToken,
   createAuthToken,
@@ -21,7 +21,9 @@ import { APP_NAME, APP_URL } from "@/lib/config";
 import { fail, formToObject, zodErrors, type FormState } from "@/lib/form-state";
 import { sendMail } from "@/lib/mail";
 import { clientIp, tooMany } from "@/lib/rate-limit";
-import { getSettings } from "@/lib/settings";
+import { getSettings, saveSetting, SETTING_DEFAULTS } from "@/lib/settings";
+import { getFeaturedSnapshot } from "@/lib/featured";
+import { resolveLocation } from "@/lib/georef";
 import { addDays, slugify } from "@/lib/utils";
 import { isProvinceSlug } from "@/lib/provinces";
 
@@ -136,21 +138,47 @@ async function uniqueSlug(base: string) {
   return `${root}-${Date.now().toString(36)}`;
 }
 
-/** Crea el negocio, lo vincula al usuario como dueño y arranca la prueba gratis. */
-async function createBusinessFor(userId: number, businessName: string, categoryId: number, province: string) {
-  const { trialDays, prices } = await getSettings();
-  const slug = await uniqueSlug(businessName);
-  await db.transaction(async (tx) => {
-    const [res] = await tx.insert(businesses).values({ name: businessName, slug, categoryId, province, primaryColor: "#8b5e45" });
+type NewBusiness = { businessName: string; categoryId: number; province: string; city?: string; lat?: string; lng?: string };
+
+/**
+ * Crea el negocio, lo vincula al usuario como dueño y arranca la prueba gratis.
+ * Con la promoción de lanzamiento prendida, mientras queden lugares en Destacados
+ * el negocio arranca con el plan Destacado durante toda la prueba.
+ */
+async function createBusinessFor(userId: number, b: NewBusiness) {
+  const { trialDays, prices, launchPromo } = await getSettings();
+  const slug = await uniqueSlug(b.businessName);
+  const location = await resolveLocation(b);
+  // La fila de la promoción tiene que existir para poder bloquearla (ver abajo).
+  if (launchPromo) {
+    const [row] = await db.select().from(settings).where(eq(settings.key, "launch_promo"));
+    if (!row) await saveSetting("launch_promo", SETTING_DEFAULTS.launch_promo);
+  }
+  return db.transaction(async (tx) => {
+    let plan: "basic" | "featured" = "basic";
+    if (launchPromo) {
+      // Bloquea la promoción mientras se cuenta: si se registran dos a la vez, no se pasan de 5.
+      await tx.execute(sql`select ${settings.value} from ${settings} where ${settings.key} = 'launch_promo' for update`);
+      if ((await getFeaturedSnapshot()).spotsLeft > 0) plan = "featured";
+    }
+    const [res] = await tx.insert(businesses).values({
+      name: b.businessName,
+      slug,
+      categoryId: b.categoryId,
+      province: b.province,
+      ...location,
+      primaryColor: "#8b5e45",
+    });
     await tx.insert(businessMembers).values({ businessId: res.insertId, userId, role: "owner" });
     await tx.insert(subscriptions).values({
       businessId: res.insertId,
       status: "trialing",
       trialEndsAt: addDays(new Date(), trialDays),
-      plan: "basic",
-      nextPlan: "basic",
-      amount: String(prices.basic),
+      plan,
+      nextPlan: plan,
+      amount: String(prices[plan]),
     });
+    return { plan };
   });
 }
 
@@ -158,6 +186,9 @@ const businessFields = {
   businessName: z.string().trim().min(2, "Escribí el nombre del negocio.").max(120),
   categoryId: z.coerce.number({ error: "Elegí un rubro." }).int().positive("Elegí un rubro."),
   province: z.string().refine(isProvinceSlug, "Elegí tu provincia."),
+  city: z.string().trim().max(120).optional(),
+  lat: z.string().max(30).optional(),
+  lng: z.string().max(30).optional(),
 };
 
 export async function registerBusinessAction(_: FormState, data: FormData): Promise<FormState> {
@@ -171,8 +202,8 @@ export async function registerBusinessAction(_: FormState, data: FormData): Prom
     const [existing] = await db.select().from(businessMembers).where(eq(businessMembers.userId, current.id)).limit(1);
     if (existing) redirect("/negocio");
     if (!(await validCategory(parsed.data.categoryId))) return fail("Elegí un rubro.", { categoryId: ["Elegí un rubro."] });
-    await createBusinessFor(current.id, parsed.data.businessName, parsed.data.categoryId, parsed.data.province);
-    redirect("/negocio?bienvenida=1");
+    const { plan } = await createBusinessFor(current.id, parsed.data);
+    redirect(`/negocio?bienvenida=${plan === "featured" ? "destacado" : "1"}`);
   }
 
   const parsed = z.object({ ...businessFields, name, email, password }).safeParse(formToObject(data));
@@ -187,10 +218,10 @@ export async function registerBusinessAction(_: FormState, data: FormData): Prom
 
   const id = await insertUser(parsed.data);
   if (!id) return fail("Ya hay una cuenta con ese email.");
-  await createBusinessFor(id, parsed.data.businessName, parsed.data.categoryId, parsed.data.province);
+  const { plan } = await createBusinessFor(id, parsed.data);
   await sendVerification(id, parsed.data.email, parsed.data.name);
   await createSession(id);
-  redirect("/negocio?bienvenida=1");
+  redirect(`/negocio?bienvenida=${plan === "featured" ? "destacado" : "1"}`);
 }
 
 async function validCategory(id: number) {

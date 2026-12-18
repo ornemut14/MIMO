@@ -16,6 +16,7 @@ import { fmtDate, fmtMoney } from "@/lib/utils";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { RenewForm } from "@/components/renew-form";
+import { SupportCard } from "@/components/support";
 
 export const metadata: Metadata = { title: "Plan y cobro" };
 
@@ -52,7 +53,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
   const { business, subscription, access, role } = await requireBusiness();
   const { mp, destacado } = await searchParams;
   const now = new Date();
-  const [{ prices }, history, spots, waitlist] = await Promise.all([
+  const [{ prices, support }, history, spots, waitlist] = await Promise.all([
     getSettings(),
     db.select().from(payments).where(eq(payments.businessId, business.id)).orderBy(desc(payments.createdAt)).limit(24),
     getFeaturedSnapshot(now),
@@ -131,6 +132,13 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
           </p>
         )}
         {featuredNow && <p className="text-sm text-emerald-700">Tu negocio aparece en «Destacados del mes», arriba de todo en Explorar.</p>}
+        {featuredNow && inTrial && (
+          <p className="rounded-xl bg-gold/15 px-3 py-2 text-sm text-brand-900">
+            <Crown className="mr-1 inline size-4 align-[-3px] text-gold" />
+            Entraste entre los primeros negocios: por el lanzamiento tenés <b>Destacado gratis</b> hasta el {fmtDate(subscription?.trialEndsAt)}. Si
+            renovás como Destacado antes de esa fecha, conservás tu lugar.
+          </p>
+        )}
         {reserved && <p className="text-sm text-emerald-700">Tu lugar en «Destacados del mes» está reservado desde el {fmtDate(subscription?.planChangesAt)}.</p>}
       </Card>
 
@@ -217,6 +225,8 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
           </ul>
         </Card>
       )}
+
+      <SupportCard support={support}>¿Dudas con tu plan o querés pagar por transferencia? Escribinos y lo resolvemos.</SupportCard>
     </div>
   );
 }

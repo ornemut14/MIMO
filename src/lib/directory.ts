@@ -4,12 +4,15 @@ import { db } from "@/db";
 import { businesses, categories, programRewards, programs, subscriptions } from "@/db/schema";
 import { FEATURED_LIMIT, featuredOrder } from "./plans";
 import { syncFeaturedQueue } from "./featured";
+import { distanceKm, type LatLng } from "./geo";
 
 /**
  * Negocios visibles en "Explorar": públicos, con suscripción vigente y algún programa activo.
- * Separa los del plan Destacado (con el pago al día), que van arriba y rotan de orden varias veces al día.
+ * Separa los del plan Destacado (con el pago al día o en la prueba de la promoción de lanzamiento),
+ * que van arriba y rotan de orden varias veces al día.
+ * Con `near` («Cerca mío») se ignora la provincia y todo se ordena por distancia.
  */
-export async function listPublicBusinesses(opts: { q?: string; category?: string; province?: string } = {}) {
+export async function listPublicBusinesses(opts: { q?: string; category?: string; province?: string; near?: LatLng | null } = {}) {
   const now = new Date();
   // Aprovecha cada visita al directorio para liberar cupos vencidos y avisar al siguiente de la lista.
   await syncFeaturedQueue(now);
@@ -25,8 +28,11 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
       primaryColor: businesses.primaryColor,
       address: businesses.address,
       province: businesses.province,
+      city: businesses.city,
+      lat: businesses.lat,
+      lng: businesses.lng,
       category: categories.name,
-      featured: sql<number>`(${subscriptions.plan} = 'featured' and ${paidUp})`,
+      featured: sql<number>`(${subscriptions.plan} = 'featured' and (${paidUp} or (${subscriptions.status} = 'trialing' and ${subscriptions.trialEndsAt} > ${now})))`,
       categorySlug: categories.slug,
       programs: sql<number>`(select count(*) from ${programs} p where p.business_id = ${businesses.id} and p.status = 'active' and p.is_public = 1)`,
       firstReward: sql<string | null>`(
@@ -47,14 +53,31 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
         )`,
         opts.q ? like(businesses.name, `%${opts.q.replace(/[%_]/g, "")}%`) : undefined,
         opts.category ? eq(categories.slug, opts.category) : undefined,
-        opts.province ? eq(businesses.province, opts.province) : undefined,
+        opts.province && !opts.near ? eq(businesses.province, opts.province) : undefined,
       ),
     )
-    .orderBy(sql`${subscriptions.plan} = 'featured' desc`, asc(businesses.name))
+    .orderBy(
+      ...(opts.near
+        ? // Los más cercanos primero (aproximación plana, alcanza para ordenar); los que no cargaron ciudad, al final.
+          [
+            sql`${businesses.lat} is null`,
+            sql`pow(${businesses.lat} - ${opts.near.lat}, 2) + pow((${businesses.lng} - ${opts.near.lng}) * ${Math.cos((opts.near.lat * Math.PI) / 180)}, 2)`,
+          ]
+        : [sql`${subscriptions.plan} = 'featured' desc`, asc(businesses.name)]),
+    )
     .limit(150);
-  const visible = rows.filter((r) => Number(r.programs) > 0).map((r) => ({ ...r, featured: Number(r.featured) === 1 }));
+  const near = opts.near;
+  const visible = rows
+    .filter((r) => Number(r.programs) > 0)
+    .map(({ lat, lng, ...r }) => ({
+      ...r,
+      featured: Number(r.featured) === 1,
+      distanceKm: near && lat != null && lng != null ? distanceKm(near, { lat, lng }) : null,
+    }));
+  const featured = visible.filter((r) => r.featured);
   return {
-    featured: featuredOrder(visible.filter((r) => r.featured)).slice(0, FEATURED_LIMIT),
+    // Cerca mío: los destacados también van del más cercano al más lejano.
+    featured: (near ? featured : featuredOrder(featured)).slice(0, FEATURED_LIMIT),
     others: visible.filter((r) => !r.featured),
   };
 }
