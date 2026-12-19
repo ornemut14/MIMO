@@ -75,10 +75,25 @@ export async function listPublicBusinesses(opts: { q?: string; category?: string
       distanceKm: near && lat != null && lng != null ? distanceKm(near, { lat, lng }) : null,
     }));
   const featured = visible.filter((r) => r.featured);
+  // Cupo: hasta 5 destacados por localidad (o por provincia si no hay ciudad cargada).
+  const key = (r: (typeof featured)[number]) => `${(r.province ?? "").toLowerCase()}|${(r.city ?? "").trim().toLowerCase() || "*"}`;
+  const byZone = new Map<string, typeof featured>();
+  for (const r of featured) {
+    const k = key(r);
+    const arr = byZone.get(k) ?? [];
+    arr.push(r);
+    byZone.set(k, arr);
+  }
+  const capped: typeof featured = [];
+  for (const arr of byZone.values()) {
+    const ordered = near ? arr : featuredOrder(arr);
+    capped.push(...ordered.slice(0, FEATURED_LIMIT));
+  }
+  const cappedIds = new Set(capped.map((r) => r.id));
   return {
     // Cerca mío: los destacados también van del más cercano al más lejano.
-    featured: (near ? featured : featuredOrder(featured)).slice(0, FEATURED_LIMIT),
-    others: visible.filter((r) => !r.featured),
+    featured: near ? capped : featuredOrder(capped),
+    others: visible.filter((r) => !r.featured || !cappedIds.has(r.id)),
   };
 }
 

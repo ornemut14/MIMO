@@ -90,7 +90,7 @@ export async function setSubscriptionStatusAction(businessId: number, status: "s
 
 /**
  * El admin cambia el plan de un negocio en el acto (por ejemplo, una cortesía o un pago por fuera):
- * rige ya y también para los próximos cobros. Respeta el cupo de 5 destacados.
+ * rige ya y también para los próximos cobros. Respeta el cupo de 5 destacados por localidad/provincia.
  */
 export async function setPlanAction(businessId: number, plan: "basic" | "featured") {
   await requireSuperadmin();

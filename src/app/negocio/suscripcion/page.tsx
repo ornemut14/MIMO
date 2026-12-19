@@ -13,6 +13,7 @@ import { getSettings } from "@/lib/settings";
 import { renewalState, reservesNextFeatured, showsAsFeatured } from "@/lib/subscription";
 import { logError } from "@/lib/monitor";
 import { fmtDate, fmtMoney } from "@/lib/utils";
+import { provinceName } from "@/lib/provinces";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { RenewForm } from "@/components/renew-form";
@@ -71,12 +72,13 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
   const holdsSpot = occupiesFeaturedSpot(subscription ?? null, now) || reserved || hasOffer;
   const featuredFull = !holdsSpot && spots.spotsLeft <= 0;
   const inTrial = subscription?.status === "trialing" && !subscription.currentPeriodEnd;
+  const zoneLabel = business.city || provinceName(business.province) || "tu localidad";
 
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader
         title="Plan y cobro"
-        subtitle="Cada mes elegís tu plan y lo pagás. No hay cobros automáticos: antes de que venza te avisamos para que renueves."
+        subtitle={`Cada mes elegís tu plan y lo pagás. No hay cobros automáticos: antes de que venza te avisamos para que renueves. El cupo de Destacado es de ${FEATURED_LIMIT} lugares por localidad (${zoneLabel}).`}
       />
 
       {mp === "ok" && <Notice tone="ok">¡Gracias! Recibimos tu pago. Apenas Mercado Pago lo confirme (suele tardar unos segundos), se renueva tu plan.</Notice>}
@@ -84,7 +86,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
       {mp === "error" && <Notice tone="bad">No se pudo completar el pago. No se te cobró nada: probá de nuevo o con otro medio.</Notice>}
       {destacado === "lista" && (
         <Notice tone="info">
-          No quedan lugares en Destacados: los {FEATURED_LIMIT} están ocupados. Te anotamos en la lista de prioridad y no se te cobró nada. Mientras
+          No quedan lugares en Destacados en {zoneLabel}: los {FEATURED_LIMIT} están ocupados. Te anotamos en la lista de prioridad y no se te cobró nada. Mientras
           tanto podés renovar como Común.
         </Notice>
       )}
@@ -187,16 +189,16 @@ export default async function SubscriptionPage({ searchParams }: PageProps<"/neg
                       id !== "featured"
                         ? undefined
                         : featuredFull
-                          ? `Completo · ${spots.occupied} de ${FEATURED_LIMIT}`
+                          ? `Completo en ${zoneLabel} · ${spots.occupied} de ${FEATURED_LIMIT}`
                           : holdsSpot
-                            ? "Tu lugar está guardado"
-                            : `Quedan ${spots.spotsLeft} de ${FEATURED_LIMIT} lugares`,
+                            ? `Tu lugar está guardado en ${zoneLabel}`
+                            : `Quedan ${spots.spotsLeft} de ${FEATURED_LIMIT} lugares en ${zoneLabel}`,
                   }))}
                 />
               </div>
               {featuredFull && !waitlisted && (
                 <form action={joinWaitlistAction} className="mt-4 rounded-2xl bg-stone-50 p-4 text-sm">
-                  <p className="text-stone-600">Los {FEATURED_LIMIT} lugares de Destacados están ocupados. ¿Querés que te avisemos cuando se libere uno?</p>
+                  <p className="text-stone-600">Los {FEATURED_LIMIT} lugares de Destacados en {zoneLabel} están ocupados. ¿Querés que te avisemos cuando se libere uno?</p>
                   <SubmitButton variant="secondary" size="sm" className="mt-3" pendingText="Anotando…">
                     Anotarme en la lista de prioridad
                   </SubmitButton>

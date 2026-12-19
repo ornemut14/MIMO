@@ -39,9 +39,8 @@ export default async function Landing() {
           className="group block border-y border-lux-accent/30 bg-lux-accent/10 px-5 py-4 text-center text-sm text-lux-text transition hover:bg-lux-accent/20"
         >
           <span className="mr-2 text-lux-accent">✦</span>
-          <b className="uppercase tracking-[0.18em]">Lanzamiento</b> · {trialText} gratis y los primeros {spots.limit} negocios entran como{" "}
-          <b className="text-lux-accent">Destacados</b> ·{" "}
-          {spots.spotsLeft === 1 ? "¡queda 1 lugar!" : `quedan ${spots.spotsLeft} lugares`}
+          <b className="uppercase tracking-[0.18em]">Lanzamiento</b> · {trialText} gratis y los primeros 5 negocios por localidad entran como{" "}
+          <b className="text-lux-accent">Destacados</b>
           <span className="ml-2 inline-block transition group-hover:translate-x-1">→</span>
         </Link>
       )}
@@ -204,7 +203,7 @@ export default async function Landing() {
                 ],
                 [
                   "¿Qué gano con el plan Destacado?",
-                  "Tu negocio aparece arriba de todo en la app, en «Destacados del mes», con una tarjeta grande y tu marca. Hay solo 5 lugares exclusivos por mes: si están ocupados, entrás en una lista de prioridad para el mes siguiente. El orden de los destacados rota varias veces al día para que todos tengan su turno adelante.",
+                  "Tu negocio aparece arriba de todo en la app, en «Destacados del mes», con una tarjeta grande y tu marca. Hay solo 5 lugares exclusivos por mes en tu localidad (o en tu provincia si no cargaste ciudad): si en tu zona están ocupados, entrás en una lista de prioridad para el mes siguiente. El orden de los destacados rota varias veces al día para que todos tengan su turno adelante.",
                 ],
                 [
                   "¿Puedo cancelar?",

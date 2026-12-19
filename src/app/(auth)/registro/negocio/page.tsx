@@ -6,7 +6,6 @@ import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { getUser } from "@/lib/auth";
 import { getSettings, trialLabel } from "@/lib/settings";
-import { getFeaturedSnapshot } from "@/lib/featured";
 import { LocationFields } from "@/components/location-fields";
 import { fmtMoney } from "@/lib/utils";
 import { ActionForm, Field, SubmitButton } from "@/components/form";
@@ -15,13 +14,12 @@ import { registerBusinessAction } from "../../actions";
 export const metadata: Metadata = { title: "Registrá tu negocio" };
 
 export default async function RegisterBusinessPage() {
-  const [user, cats, { prices, trialDays, launchPromo }, spots] = await Promise.all([
+  const [user, cats, { prices, trialDays, launchPromo }] = await Promise.all([
     getUser(),
     db.select().from(categories).orderBy(asc(categories.sort)),
     getSettings(),
-    getFeaturedSnapshot(),
   ]);
-  const promo = launchPromo && spots.spotsLeft > 0;
+  const promo = launchPromo;
   return (
     <>
       <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-brand-700">
@@ -31,15 +29,14 @@ export default async function RegisterBusinessPage() {
         <p className="mb-4 flex items-start gap-2 rounded-2xl bg-ink p-4 text-sm text-cream">
           <Crown className="mt-0.5 size-4 shrink-0 text-gold" />
           <span>
-            <b>Lanzamiento:</b> los primeros {spots.limit} negocios entran como <b>Destacados</b> gratis durante la prueba.{" "}
-            {spots.spotsLeft === 1 ? "¡Queda 1 lugar!" : `Quedan ${spots.spotsLeft} lugares.`}
+            <b>Lanzamiento:</b> los primeros 5 negocios de tu localidad entran como <b>Destacados</b> gratis durante la prueba (mientras queden lugares en tu zona).
           </span>
         </p>
       )}
       <h1 className="font-display text-4xl">Registrá tu negocio</h1>
       <p className="mt-2 mb-8 text-stone-500">
         En 1 minuto tenés tu tarjeta de sellos digital. Después, plan Común {fmtMoney(prices.basic)} por mes, o Destacado {fmtMoney(prices.featured)} (solo 5
-        cupos por mes) para aparecer arriba de todo en la app.
+        cupos por mes por localidad) para aparecer arriba de todo en la app.
       </p>
       <ActionForm action={registerBusinessAction}>
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />

@@ -159,7 +159,7 @@ export const subscriptions = mysqlTable("subscriptions", {
   /** Sin uso desde que no hay débito automático (quedaba la referencia del preapproval de Mercado Pago). */
   providerRef: varchar("provider_ref", { length: 120 }),
   /**
-   * Plan del mes pagado: "basic" (común) o "featured" (destacado exclusivo, cupo máximo de 5 por mes).
+   * Plan del mes pagado: "basic" (común) o "featured" (destacado exclusivo, cupo máximo de 5 por mes por localidad/provincia).
    * Rige hasta que vence ese mes; si ya renovó con otro plan, en `planChangesAt` pasa a ser `nextPlan`.
    */
   plan: mysqlEnum("plan", ["basic", "featured"]).notNull().default("basic"),

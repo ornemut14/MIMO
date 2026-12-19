@@ -53,8 +53,8 @@ export default async function BusinessHome({ searchParams }: PageProps<"/negocio
         >
           <Crown className="mt-0.5 size-5 shrink-0 text-gold" />
           <span className="text-sm">
-            <b className="block text-base">{bienvenida === "destacado" ? "¡Entraste entre los primeros 5 negocios!" : "Sos uno de los negocios fundadores"}</b>
-            Por el lanzamiento tenés el plan <b>Destacado</b> gratis hasta el {fmtDate(subscription.trialEndsAt)}: tu negocio aparece arriba de todo, en
+            <b className="block text-base">{bienvenida === "destacado" ? "¡Entraste entre los primeros 5 negocios de tu zona!" : "Sos uno de los negocios fundadores"}</b>
+            Por el lanzamiento tenés el plan <b>Destacado</b> gratis hasta el {fmtDate(subscription.trialEndsAt)}: tu negocio aparece arriba de todo en tu localidad, en
             «Destacados del mes».
           </span>
         </Link>

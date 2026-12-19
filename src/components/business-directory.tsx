@@ -39,7 +39,9 @@ export function BusinessDirectory({
               </p>
               <h2 className="font-display text-3xl">Destacados del mes</h2>
               <p className="mt-1 text-sm text-stone-500">
-                {near ? "Hasta 5 negocios exclusivos por mes · del más cercano al más lejano." : "Hasta 5 negocios exclusivos por mes · el orden rota durante el día."}
+                {near
+                  ? "Hasta 5 negocios exclusivos por mes en cada localidad · del más cercano al más lejano."
+                  : "Hasta 5 negocios exclusivos por mes en cada localidad · el orden rota durante el día."}
               </p>
             </div>
           </div>

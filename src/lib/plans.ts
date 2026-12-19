@@ -9,10 +9,10 @@ export const PLANS = {
   },
   featured: {
     name: "Destacado",
-    tagline: "Todo lo del Común, y un lugar entre los 5 destacados del mes.",
+    tagline: "Todo lo del Común, y un lugar entre los 5 destacados del mes en tu localidad.",
     features: [
       "Todo lo del plan Común",
-      "Cupo exclusivo: solo 5 negocios por mes",
+      "Cupo exclusivo: solo 5 negocios por mes en tu localidad",
       "Arriba en «Destacados del mes»",
       "Tarjeta grande con tu marca en Explorar",
       "Sello de negocio destacado",

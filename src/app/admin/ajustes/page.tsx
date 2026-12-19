@@ -23,7 +23,7 @@ export default async function AdminSettings() {
           <Field
             label="Plan Destacado · precio mensual (ARS)"
             name="featuredPrice"
-            hint="Aparece arriba de todo, en «Destacados del mes», con un cupo máximo de 5 negocios por mes. Los cambios de precio rigen para quienes elijan el plan de ahora en más; los que ya lo tienen mantienen el suyo."
+            hint="Aparece arriba de todo, en «Destacados del mes», con un cupo máximo de 5 negocios por mes por localidad/provincia. Los cambios de precio rigen para quienes elijan el plan de ahora en más; los que ya lo tienen mantienen el suyo."
           >
             <input id="featuredPrice" name="featuredPrice" type="number" min={0} step="1" defaultValue={prices.featured} className="input" />
           </Field>
@@ -35,11 +35,7 @@ export default async function AdminSettings() {
             <span>
               <b>Promoción de lanzamiento</b>
               <span className="block text-sm text-stone-500">
-                Mientras queden lugares en Destacados, cada negocio nuevo entra con el plan Destacado gratis durante su prueba. Quedan{" "}
-                <b>
-                  {spots.spotsLeft} de {spots.limit}
-                </b>{" "}
-                lugares.
+                Mientras queden lugares en Destacados en la localidad del negocio, cada negocio nuevo entra con el plan Destacado gratis durante su prueba. El cupo es de <b>{spots.limit} por localidad/provincia</b> (no global).
               </span>
             </span>
           </label>

@@ -159,7 +159,8 @@ async function createBusinessFor(userId: number, b: NewBusiness) {
     if (launchPromo) {
       // Bloquea la promoción mientras se cuenta: si se registran dos a la vez, no se pasan de 5.
       await tx.execute(sql`select ${settings.value} from ${settings} where ${settings.key} = 'launch_promo' for update`);
-      if ((await getFeaturedSnapshot()).spotsLeft > 0) plan = "featured";
+      const zone = { province: b.province, city: b.city?.trim() || null };
+      if ((await getFeaturedSnapshot(new Date(), zone)).spotsLeft > 0) plan = "featured";
     }
     const [res] = await tx.insert(businesses).values({
       name: b.businessName,
